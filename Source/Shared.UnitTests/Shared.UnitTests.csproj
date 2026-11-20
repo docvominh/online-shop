@@ -8,11 +8,13 @@
     </PropertyGroup>
 
     <ItemGroup>
+        <PackageReference Include="Moq" Version="4.21.0"/>
         <PackageReference Include="MSTest" Version="4.5.3"/>
         <PackageReference Include="Shouldly" Version="4.3.0"/>
     </ItemGroup>
 
     <ItemGroup>
+        <ProjectReference Include="..\Shared.Database\Shared.Database.csproj"/>
         <ProjectReference Include="..\Shared.Messaging\Shared.Messaging.csproj"/>
         <ProjectReference Include="..\Shared.Web\Shared.Web.csproj"/>
     </ItemGroup>

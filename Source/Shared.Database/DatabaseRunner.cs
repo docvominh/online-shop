@@ -1,6 +1,7 @@
 using System.Reflection;
 
 using DbUp;
+using DbUp.Engine.Output;
 
 using Microsoft.Extensions.Configuration;
 
@@ -31,7 +32,7 @@ public static class DatabaseRunner
 
         var seed = args.Contains("--seed");
 
-        EnsureDatabase.For.PostgresqlDatabase(connectionString);
+        EnsureDatabase.For.PostgresqlDatabase(connectionString, new TargetDatabaseLog(connectionString, new ConsoleUpgradeLog()));
 
         var result = DeployChanges.To
             .PostgresqlDatabase(connectionString)

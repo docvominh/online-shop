@@ -17,3 +17,6 @@ dist/
 
 ### Mac OS ###
 .DS_Store
+
+### Dev CLI (shop up) ###
+.shop/

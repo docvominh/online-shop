@@ -1,0 +1,3 @@
+#!/bin/sh
+# macOS/Linux: ./shop <command>. The commands live in shop.ps1 (PowerShell 7).
+exec pwsh -NoProfile -File "$(dirname "$0")/shop.ps1" "$@"

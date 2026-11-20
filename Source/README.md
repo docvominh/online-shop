@@ -17,26 +17,26 @@ The Angular web store is in [Store/](Store/README.md).
 
 ## Run locally
 
-```bash
-docker compose up -d --wait postgres rabbitmq        # RabbitMQ UI: http://localhost:15672 (guest / guest)
+`scripts/shop` (PowerShell 7, `scripts/shop.ps1`) runs the dev loop on macOS, Linux and Windows. Use `scripts/shop` on
+macOS/Linux, and `scripts\shop` in Windows cmd or PowerShell. It works from any folder.
 
-dotnet run --project Identity.Database -- --seed     # --seed adds admin@shop.test / Admin123! and customer@shop.test / Customer123!
-dotnet run --project Product.Database -- --seed      # --seed adds sample products and stock
-dotnet run --project Order.Database -- --seed
-dotnet run --project Inventory.Database -- --seed
-dotnet run --project Payment.Database
+```bash
+docker compose up -d --wait postgres rabbitmq   # RabbitMQ UI: http://localhost:15672 (guest / guest)
 
 cd Payment.Api
 dotnet user-secrets set "Stripe:SecretKey" "sk_test_..."     # a Stripe sandbox for local development only
 dotnet user-secrets set "Stripe:WebhookSecret" "whsec_..."   # printed by `stripe listen`, see below
 cd ..
 
-dotnet run --project Identity.Api
-dotnet run --project Product.Api
-dotnet run --project Order.Api
-dotnet run --project Inventory.Api
-dotnet run --project Payment.Api
+scripts/shop build           # dotnet build OnlineShop.slnx
+scripts/shop migrate -Seed   # every *.Database project; -Seed adds admin@shop.test / Admin123!, customer@shop.test / Customer123!, sample products and stock
+scripts/shop up              # builds, then starts every *.Api in the background (launch profile "http"); logs in .shop/logs/
+scripts/shop status
+scripts/shop down            # stops what `shop up` started
 ```
+
+`shop up` runs `dotnet run --no-build --launch-profile http --project X.Api` for each service. To debug one service in
+your IDE, first stop its copy (its PID is in `scripts/shop status`). New `*.Api` and `*.Database` projects are picked up automatically.
 
 Stripe can't reach `localhost`, so forward its webhooks with the [Stripe CLI](https://docs.stripe.com/stripe-cli):
 
