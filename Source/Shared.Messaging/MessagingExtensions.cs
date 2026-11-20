@@ -8,10 +8,11 @@ namespace Shared.Messaging;
 
 public static class MessagingExtensions
 {
-    // Registers the service's database and RabbitMQ with a transactional outbox, so a database change and the messages it
-    // causes are saved together and nothing is lost or sent twice if the service crashes in between.
-    //   ConnectionStrings:Database  PostgreSQL database of this service
-    //   ConnectionStrings:RabbitMq  amqp://user:password@host:5672
+    // Registers the service's database and message broker with a transactional outbox, so a database change and the
+    // messages it causes are saved together and nothing is lost or sent twice if the service crashes in between.
+    //   ConnectionStrings:Database    PostgreSQL database of this service
+    //   ConnectionStrings:ServiceBus  Azure Service Bus (Standard tier or higher: topics are needed); used when set
+    //   ConnectionStrings:RabbitMq    amqp://user:password@host:5672; used otherwise (local development)
     public static IServiceCollection AddMessaging<TDbContext>(
         this IServiceCollection services,
         IConfiguration configuration,
@@ -43,13 +44,26 @@ public static class MessagingExtensions
 
                 configure(bus);
 
-                bus.UsingRabbitMq((context, rabbit) =>
-                    {
-                        rabbit.Host(new Uri(configuration.GetConnectionString("RabbitMq")
-                                            ?? throw new InvalidOperationException("ConnectionStrings:RabbitMq is not configured.")));
-                        rabbit.ConfigureEndpoints(context);
-                    }
-                );
+                if (configuration.GetConnectionString("ServiceBus") is { Length: > 0 } serviceBus)
+                {
+                    bus.UsingAzureServiceBus((context, azure) =>
+                        {
+                            azure.Host(serviceBus);
+                            azure.ConfigureEndpoints(context);
+                        }
+                    );
+                }
+                else
+                {
+                    bus.UsingRabbitMq((context, rabbit) =>
+                        {
+                            rabbit.Host(new Uri(configuration.GetConnectionString("RabbitMq")
+                                                ?? throw new InvalidOperationException(
+                                                    "Set ConnectionStrings:ServiceBus (Azure) or ConnectionStrings:RabbitMq.")));
+                            rabbit.ConfigureEndpoints(context);
+                        }
+                    );
+                }
             }
         );
 

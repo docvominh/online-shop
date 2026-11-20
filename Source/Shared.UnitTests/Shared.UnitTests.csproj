@@ -13,6 +13,7 @@
     </ItemGroup>
 
     <ItemGroup>
+        <ProjectReference Include="..\Shared.Messaging\Shared.Messaging.csproj"/>
         <ProjectReference Include="..\Shared.Web\Shared.Web.csproj"/>
     </ItemGroup>
 

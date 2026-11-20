@@ -1,6 +1,6 @@
 # Online Shop – services
 
-Checkout runs as a saga across Order, Inventory and Payment, connected by RabbitMQ (MassTransit 8). Design: [docs/Architect.md](../docs/Architect.md).
+Checkout runs as a saga across Order, Inventory and Payment, connected by RabbitMQ locally and Azure Service Bus in Azure (MassTransit 8). Design: [docs/Architect.md](../docs/Architect.md).
 
 | Service | Port (http) | Database | Owns |
 |---|---|---|---|
@@ -10,7 +10,7 @@ Checkout runs as a saga across Order, Inventory and Payment, connected by Rabbit
 | Payment.Api | 5281 | PaymentDb | Stripe Checkout sessions, Stripe webhook |
 | Product.Api | 5065 | ProductDb | products and tags; public catalog and admin pages; publishes `ProductUpdated` |
 
-Shared projects: `Shared.Contracts` (saga messages), `Shared.Messaging` (RabbitMQ + transactional outbox setup), `Shared.Database` (DbUp runner),
+Shared projects: `Shared.Contracts` (saga messages), `Shared.Messaging` (broker + transactional outbox setup), `Shared.Database` (DbUp runner),
 `Shared.Web` (HTTP setup such as CORS), tested in `Shared.UnitTests`.
 
 The Angular web store is in [Store/](Store/README.md).
@@ -48,6 +48,13 @@ stripe listen --api-key sk_test_... \
 
 For staging and prod, create a webhook endpoint with the same four events in the Stripe Dashboard, as described in
 custom-electrical's `infra/stripe-webhook.md`. Give each environment its own Stripe sandbox.
+
+### Message broker
+
+Each service uses Azure Service Bus when `ConnectionStrings:ServiceBus` is set, otherwise RabbitMQ
+(`ConnectionStrings:RabbitMq`, set in `appsettings.Development.json`). Service Bus needs the Standard tier or higher,
+because published events go through topics. MassTransit creates the queues, topics and subscriptions on start-up, so the
+connection string needs the Manage right. Consumers and the saga don't change.
 
 ## Products
 

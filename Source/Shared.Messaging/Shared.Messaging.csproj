@@ -9,6 +9,7 @@
     <ItemGroup>
         <FrameworkReference Include="Microsoft.AspNetCore.App"/>
         <!-- Pinned to 8.x: MassTransit 9 needs a commercial license. -->
+        <PackageReference Include="MassTransit.Azure.ServiceBus.Core" Version="8.5.12"/>
         <PackageReference Include="MassTransit.EntityFrameworkCore" Version="8.5.12"/>
         <PackageReference Include="MassTransit.RabbitMQ" Version="8.5.12"/>
         <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.3"/>

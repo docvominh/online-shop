@@ -74,7 +74,7 @@ saga: AwaitingPayment ──CreatePaymentSession──▶ Payment ──▶ Stri
 | Gateway | YARP or Azure API Management (not built yet) |
 | Identity | Identity.Api: ASP.NET Core Identity + RS256 JWT, JWKS for the other services (Inventory's stock endpoint is still open) |
 
-- Broker: RabbitMQ (container or CloudAMQP), or Azure Service Bus as a managed alternative (MassTransit supports both).
+- Broker: Azure Service Bus (Standard tier) in Azure, RabbitMQ locally. `ConnectionStrings:ServiceBus` picks Service Bus; without it, MassTransit uses RabbitMQ.
 - Hosting: Azure Container Apps (simplest) or AKS.
 - Before MassTransit 8's free support ends, choose between buying a v9 license and moving to Wolverine (MIT).
 
