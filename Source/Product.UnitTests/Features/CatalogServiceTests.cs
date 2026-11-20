@@ -1,0 +1,114 @@
+using Product.Api;
+using Product.Api.Domain;
+using Product.Api.Features.Catalog;
+
+using Shouldly;
+
+using static Product.UnitTests.TestData;
+
+namespace Product.UnitTests.Features;
+
+[TestClass]
+public sealed class CatalogServiceTests
+{
+    private readonly ProductDbContext db = NewDb();
+    private readonly Tag fuseBox = NewTag("fuse-box");
+    private readonly Tag tool = NewTag("tool");
+    private CatalogService sut = null!;
+
+    [TestInitialize]
+    public async Task SetUpAsync()
+    {
+        db.Products.AddRange(
+            new Api.Domain.Product(Guid.NewGuid(), Details("Fuse box 12 way", "fuse-box-12", shortDescription: "Metal enclosure",
+                description: "**Heavy** duty"), [fuseBox], "admin", Now),
+            new Api.Domain.Product(Guid.NewGuid(), Details("Fuse box 6 way", "fuse-box-6"), [fuseBox], "admin", Now.AddDays(1)),
+            new Api.Domain.Product(Guid.NewGuid(), Details("Crimping tool", "crimping-tool"), [tool], "admin", Now.AddDays(2)),
+            new Api.Domain.Product(Guid.NewGuid(), Details("Draft fuse box", "draft-fuse-box", published: false), [fuseBox], "admin", Now)
+        );
+        await db.SaveChangesAsync();
+        sut = new CatalogService(db);
+    }
+
+    [TestMethod]
+    public async Task SearchAsync_ShouldListPublishedProducts_NewestFirst()
+    {
+        // Arrange
+        string? search = null;
+
+        // Act
+        var products = await sut.SearchAsync(search, null, CancellationToken.None);
+
+        // Assert
+        products.Select(p => p.FriendlyUrl).ShouldBe(["crimping-tool", "fuse-box-6", "fuse-box-12"]);
+    }
+
+    [TestMethod]
+    public async Task SearchAsync_ShouldMatchEveryWord_InNameOrShortDescription()
+    {
+        // Arrange
+        var search = " fuse  metal ";
+
+        // Act
+        var products = await sut.SearchAsync(search, null, CancellationToken.None);
+
+        // Assert
+        products.Single().FriendlyUrl.ShouldBe("fuse-box-12");
+    }
+
+    [TestMethod]
+    public async Task SearchAsync_ShouldFilterByTag()
+    {
+        // Arrange
+        var tag = "tool";
+
+        // Act
+        var products = await sut.SearchAsync(null, tag, CancellationToken.None);
+
+        // Assert
+        products.Single().FriendlyUrl.ShouldBe("crimping-tool");
+    }
+
+    [TestMethod]
+    public async Task GetAsync_ShouldRenderDescriptionAsHtml()
+    {
+        // Arrange
+        var url = "Fuse-Box-12";
+
+        // Act
+        var product = await sut.GetAsync(url, CancellationToken.None);
+
+        // Assert
+        product.ShouldNotBeNull();
+        product.DescriptionHtml.ShouldBe("<p><strong>Heavy</strong> duty</p>\n");
+        product.Tags.ShouldBe(["fuse-box"]);
+    }
+
+    [TestMethod]
+    [DataRow("draft-fuse-box")]
+    [DataRow("no-such-product")]
+    public async Task GetAsync_ShouldReturnNull_ForUnpublishedOrUnknownProduct(string url)
+    {
+        // Arrange
+        var cancellationToken = CancellationToken.None;
+
+        // Act
+        var product = await sut.GetAsync(url, cancellationToken);
+
+        // Assert
+        product.ShouldBeNull();
+    }
+
+    [TestMethod]
+    public void PublicResponses_ShouldNotExposePartnerPrice()
+    {
+        // Arrange
+        Type[] publicTypes = [typeof(ProductSummary), typeof(ProductDetail)];
+
+        // Act
+        var properties = publicTypes.SelectMany(type => type.GetProperties()).Select(property => property.Name);
+
+        // Assert
+        properties.ShouldNotContain(nameof(Api.Domain.Product.PricePartner));
+    }
+}

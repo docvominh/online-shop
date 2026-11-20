@@ -1,0 +1,102 @@
+# Online Shop – services
+
+Checkout runs as a saga across Order, Inventory and Payment, connected by RabbitMQ (MassTransit 8). Design: [docs/Architect.md](../docs/Architect.md).
+
+| Service | Port (http) | Database | Owns |
+|---|---|---|---|
+| Order.Api | 5269 | OrderDb | orders, product price copy, **checkout saga** |
+| Inventory.Api | 5252 | InventoryDb | stock and reservations |
+| Payment.Api | 5281 | PaymentDb | Stripe Checkout sessions, Stripe webhook |
+| Product.Api | 5065 | ProductDb | products and tags; public catalog and admin pages; publishes `ProductUpdated` |
+
+Shared projects: `Shared.Contracts` (saga messages), `Shared.Messaging` (RabbitMQ + transactional outbox setup), `Shared.Database` (DbUp runner).
+
+## Run locally
+
+```bash
+docker compose up -d --wait sqlserver rabbitmq       # RabbitMQ UI: http://localhost:15672 (guest / guest)
+
+dotnet run --project Product.Database -- --seed      # --seed adds sample products and stock
+dotnet run --project Order.Database -- --seed
+dotnet run --project Inventory.Database -- --seed
+dotnet run --project Payment.Database
+
+cd Payment.Api
+dotnet user-secrets set "Stripe:SecretKey" "sk_test_..."     # a Stripe sandbox for local development only
+dotnet user-secrets set "Stripe:WebhookSecret" "whsec_..."   # printed by `stripe listen`, see below
+cd ..
+
+dotnet run --project Product.Api
+dotnet run --project Order.Api
+dotnet run --project Inventory.Api
+dotnet run --project Payment.Api
+```
+
+Stripe can't reach `localhost`, so forward its webhooks with the [Stripe CLI](https://docs.stripe.com/stripe-cli):
+
+```bash
+stripe listen --api-key sk_test_... \
+  --events checkout.session.completed,checkout.session.async_payment_succeeded,checkout.session.expired,checkout.session.async_payment_failed \
+  --forward-to http://localhost:5281/api/stripe/webhook
+```
+
+For staging and prod, create a webhook endpoint with the same four events in the Stripe Dashboard, as described in
+custom-electrical's `infra/stripe-webhook.md`. Give each environment its own Stripe sandbox.
+
+## Products
+
+Public, open to guests:
+
+```bash
+curl http://localhost:5065/api/products                      # published products, newest first
+curl 'http://localhost:5065/api/products?search=cable'       # every word must match the name or short description
+curl 'http://localhost:5065/api/products?tag=cable'          # category page: products with that tag
+curl http://localhost:5065/api/products/sample-cable-10m     # product page; description rendered from Markdown
+```
+
+Admin, at `/api/manager/products` and `/api/manager/tags` (GET list, POST create, PUT update; products also GET by id),
+need an access token with the `Admin` role in its `roles` claim, the way Entra External ID app roles arrive. For a local
+token, use the .NET tool (it already set up `appsettings.Development.json` and the signing key in user secrets):
+
+```bash
+cd Product.Api
+dotnet user-jwts create --name admin --claim name=admin --claim roles=Admin --output token
+curl -H "Authorization: Bearer <token>" http://localhost:5065/api/manager/products
+```
+
+For Entra, set `Authentication:Schemes:Bearer:Authority` and `ValidAudiences` for each environment.
+
+Every create or update publishes `ProductUpdated` with the price a customer pays (`PriceDiscounted ?? Price`), and
+Order keeps its own copy for checkout. The partner price never leaves the admin endpoints.
+
+## Try a checkout
+
+```bash
+curl -X POST http://localhost:5269/api/orders -H 'Content-Type: application/json' \
+  -d '{"customerEmail":"a@shop.test","items":[{"productId":"11111111-1111-1111-1111-111111111111","quantity":1}]}'
+# → 202 {"orderId":"..."}
+
+curl http://localhost:5269/api/orders/{orderId}
+# Status: Submitted → AwaitingPayment (paymentUrl set) → Paid
+#         or Rejected (out of stock: try product 2222…, which has no stock)
+#         or Cancelled (session expired / payment failed; stock released)
+
+curl http://localhost:5252/api/stock/11111111-1111-1111-1111-111111111111
+```
+
+Open `paymentUrl` and pay with test card `4242 4242 4242 4242`. The session expires after 30 minutes, the shortest
+Stripe allows; Stripe then sends `checkout.session.expired` and the reserved stock is released.
+
+## Database changes
+
+Each `*.Database` project runs its `Migrations/*.sql` once, in name order (DbUp). `0001_InitialSchema.sql` was generated
+from the service's DbContext, including MassTransit's outbox tables (`InboxState`, `OutboxState`, `OutboxMessage`).
+After changing a DbContext, add a new numbered script with the matching change.
+
+## Tests
+
+```bash
+dotnet test OnlineShop.slnx
+```
+
+The saga is tested with MassTransit's in-memory test harness, so no RabbitMQ or SQL Server is needed.

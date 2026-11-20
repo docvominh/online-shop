@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <FrameworkReference Include="Microsoft.AspNetCore.App"/>
+        <!-- Pinned to 8.x: MassTransit 9 needs a commercial license. -->
+        <PackageReference Include="MassTransit.EntityFrameworkCore" Version="8.5.12"/>
+        <PackageReference Include="MassTransit.RabbitMQ" Version="8.5.12"/>
+        <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.15"/>
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\Shared.Contracts\Shared.Contracts.csproj"/>
+    </ItemGroup>
+
+</Project>

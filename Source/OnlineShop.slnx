@@ -1,0 +1,28 @@
+<Solution>
+  <Folder Name="/Inventory/">
+    <Project Path="Inventory.Api/Inventory.Api.csproj" />
+    <Project Path="Inventory.Database/Inventory.Database.csproj" />
+    <Project Path="Inventory.UnitTests/Inventory.UnitTests.csproj" />
+  </Folder>
+  <Folder Name="/Order/">
+    <Project Path="Order.Api/Order.Api.csproj" />
+    <Project Path="Order.Database/Order.Database.csproj" />
+    <Project Path="Order.UnitTests/Order.UnitTests.csproj" />
+  </Folder>
+  <Folder Name="/Payment/">
+    <Project Path="Payment.Api/Payment.Api.csproj" />
+    <Project Path="Payment.Database/Payment.Database.csproj" />
+    <Project Path="Payment.UnitTests/Payment.UnitTests.csproj" />
+  </Folder>
+  <Folder Name="/Product/">
+    <Project Path="Product.Api/Product.Api.csproj" />
+    <Project Path="Product.Database/Product.Database.csproj" />
+    <Project Path="Product.UnitTests/Product.UnitTests.csproj" />
+  </Folder>
+  <Folder Name="/Share/">
+    <Project Path="Shared.Contracts/Shared.Contracts.csproj" />
+    <Project Path="Shared.Database/Shared.Database.csproj" />
+    <Project Path="Shared.Messaging/Shared.Messaging.csproj" />
+    <Project Path="TestPlatform/TestPlatform.csproj" />
+  </Folder>
+</Solution>
