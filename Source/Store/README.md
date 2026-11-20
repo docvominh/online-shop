@@ -1,11 +1,12 @@
 # Store
 
 The Angular 18 web store (Bulma, pnpm), ported from custom-electrical's `UI` feature by feature. So far: the product pages
-(home, product, category, search) and the manager's product and tag pages. Login, cart page, orders and posts come later.
+(home, product, category, search), sign-in and account pages, and the manager's product and tag pages. Cart page, orders
+and posts come later.
 
 ## Run
 
-Start Product.Api first (see `../README.md`), then:
+Start Identity.Api and Product.Api first (see `../README.md`), then:
 
 ```bash
 pnpm install
@@ -13,17 +14,19 @@ pnpm cert     # once: exports the .NET dev certificate to .cert/ for https (macO
 pnpm start    # https://localhost:4200
 ```
 
-`proxy.conf.mjs` sends each `/api` path to the service that owns it (Product.Api on :5065) until the API gateway exists.
+`proxy.conf.mjs` sends each `/api` path to the service that owns it (Identity.Api on :5180, Product.Api on :5065) until
+the API gateway exists.
 
 ## Structure: vertical slices
 
 ```
 src/app/
-  core/       app-wide, loaded once: interceptors, title strategy, cart, layout (navbar, footer)
+  core/       app-wide, loaded once: interceptors, auth session and guards, title strategy, cart, layout
   shared/     small pieces used by 2+ features: price pipe, business details, categories, form errors
   features/
     catalog/  home, product, category, search  ↔ Product.Api Features/Catalog
-    manager/  products, tags (lazy loaded)     ↔ Product.Api Features/Manage
+    account/  login, register, confirm email, forgot / reset password  ↔ Identity.Api /api/auth
+    manager/  products, tags (lazy loaded, Admin only)  ↔ Product.Api Features/Manage
 ```
 
 - A feature owns its routes (`*.routes.ts`), pages, models and its one HTTP service; pages never call `HttpClient`.
@@ -31,15 +34,12 @@ src/app/
   like the cart).
 - A new feature is a new folder plus one line in `app.routes.ts`.
 
-## Manager pages without login
+## Sign-in
 
-The store has no login yet, but Product.Api only lets the Admin role in to `/api/manager`. To use `/manager` locally,
-create a token and give it to the dev server, which adds it to manager calls only:
-
-```bash
-cd ../Product.Api && dotnet user-jwts create --name admin --claim name=admin --claim roles=Admin --output token
-cd ../Store && MANAGER_TOKEN=<token> pnpm start
-```
+Sign in at `/login` with a seeded account (`admin@shop.test` / `Admin123!` opens `/manager`). The access token lives only in
+memory (`core/auth/auth.service.ts`); on start-up and before it expires the store calls `/api/auth/refresh`, which uses
+the HttpOnly refresh cookie. `authInterceptor` adds the token to our own `/api` calls only, and retries once after a 401.
+Locally, the confirmation and password-reset emails are printed in Identity.Api's console.
 
 ## Other scripts
 

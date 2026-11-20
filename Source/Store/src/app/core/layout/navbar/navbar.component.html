@@ -34,6 +34,33 @@
     </a>
 </ng-template>
 
+<ng-template #userName>
+    <a class="navbar-link is-arrowless" (click)="toggleUserMenu()">
+        <span>{{ auth.user()?.name || auth.user()?.email }}</span>
+    </a>
+</ng-template>
+
+<ng-template #userLinks>
+    @if (showManager()) {
+        <a class="navbar-item" routerLink="/manager">
+            <i class="fa-solid fa-gear mr-2"></i>
+            <span>Manager</span>
+        </a>
+    }
+    <a class="navbar-item" (click)="logout()">
+        <i class="fa-solid fa-arrow-right-from-bracket mr-2"></i>
+        <span>Log out</span>
+    </a>
+</ng-template>
+
+<ng-template #loginLink>
+    <!-- Icon only on phones, where the header row has no room for the word. -->
+    <a class="navbar-link is-arrowless" routerLink="/login" [queryParams]="{ returnUrl: loginReturnUrl() }" aria-label="Login">
+        <i class="fa-solid fa-user" aria-hidden="true"></i>
+        <span class="ml-2 is-hidden-mobile">Login</span>
+    </a>
+</ng-template>
+
 <nav class="navbar is-fixed-top page-header" aria-label="main navigation">
     <div class="container is-max-widescreen">
         <div class="navbar-brand pl-3">
@@ -71,6 +98,18 @@
                 </div>
                 <div class="navbar-item p-0"><ng-container [ngTemplateOutlet]="phoneLink" /></div>
                 <div class="navbar-item p-0"><ng-container [ngTemplateOutlet]="cartLink" /></div>
+                <div class="navbar-item p-0">
+                    @if (auth.isAuthenticated()) {
+                        <ng-container [ngTemplateOutlet]="userName" />
+                        @if (userMenuOpen()) {
+                            <div class="navbar-dropdown mobile-dropdown user-dropdown">
+                                <ng-container [ngTemplateOutlet]="userLinks" />
+                            </div>
+                        }
+                    } @else {
+                        <ng-container [ngTemplateOutlet]="loginLink" />
+                    }
+                </div>
             </div>
         </div>
 
@@ -87,6 +126,16 @@
             <div class="navbar-end">
                 <div class="navbar-item p-0"><ng-container [ngTemplateOutlet]="phoneLink" /></div>
                 <div class="navbar-item p-0"><ng-container [ngTemplateOutlet]="cartLink" /></div>
+                @if (auth.isAuthenticated()) {
+                    <div class="navbar-item p-0 has-dropdown is-hoverable">
+                        <ng-container [ngTemplateOutlet]="userName" />
+                        <div class="navbar-dropdown is-right">
+                            <ng-container [ngTemplateOutlet]="userLinks" />
+                        </div>
+                    </div>
+                } @else {
+                    <div class="navbar-item p-0"><ng-container [ngTemplateOutlet]="loginLink" /></div>
+                }
             </div>
         </div>
     </div>

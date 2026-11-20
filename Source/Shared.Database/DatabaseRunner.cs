@@ -9,7 +9,7 @@ namespace Shared.Database;
 // Runs the embedded SQL scripts of a *.Database project:
 //   Migrations/*.sql  always
 //   Seed/*.sql        only with --seed (sample data for local development)
-// Each script runs once; DbUp records it in dbo._SchemaVersions.
+// Each script runs once; DbUp records it in public."_SchemaVersions".
 public static class DatabaseRunner
 {
     public static int Run(Assembly scripts, string[] args)
@@ -31,11 +31,11 @@ public static class DatabaseRunner
 
         var seed = args.Contains("--seed");
 
-        EnsureDatabase.For.SqlDatabase(connectionString);
+        EnsureDatabase.For.PostgresqlDatabase(connectionString);
 
         var result = DeployChanges.To
-            .SqlDatabase(connectionString)
-            .JournalToSqlTable("dbo", "_SchemaVersions")
+            .PostgresqlDatabase(connectionString)
+            .JournalToPostgresqlTable("public", "_SchemaVersions")
             .WithScriptsEmbeddedInAssembly(scripts, name => name.Contains(".Migrations.") || (seed && name.Contains(".Seed.")))
             .WithTransactionPerScript()
             .LogToConsole()

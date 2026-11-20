@@ -10,9 +10,11 @@ The monolith (API + Angular store, hosted on Azure, Stripe for payment) is being
 | **Order** | orders, order lines, order status, **saga state** | Saga orchestrator lives here |
 | **Inventory** | stock levels, reservations (with expiry) | Reserve → confirm / release |
 | **Payment** | payment records, Stripe IDs, webhook handling | Only service that talks to Stripe |
-| **API Gateway / BFF** | none | Single entry for Angular; handles auth |
+| **Identity** | users, roles, refresh tokens | ASP.NET Core Identity; issues RS256 access tokens, publishes its public key (JWKS) |
+| **API Gateway / BFF** | none | Single entry for Angular (not built yet; the dev proxy routes by path) |
 
-- Identity stays with an external provider (Keycloak / Entra ID).
+- Identity is our own small service (Entra External ID was too heavy here): email + password, short-lived access tokens,
+  rotated refresh tokens in an HttpOnly cookie. Services validate tokens with its public key and never call it.
 - Add Notification (email) and Cart/Basket later, only when needed.
 - Don't split further until there is a real scaling or team reason.
 
@@ -66,11 +68,11 @@ saga: AwaitingPayment ──CreatePaymentSession──▶ Payment ──▶ Stri
 |---|---|
 | Runtime | .NET 10, ASP.NET Core controllers, vertical slices (`Features/*`) |
 | Messaging + saga | **MassTransit 8.5** (pinned: v9 needs a commercial license) |
-| Outbox / inbox | MassTransit EF Core transactional outbox on SQL Server |
-| Data | Azure SQL, one database per service, schema by DbUp scripts |
+| Outbox / inbox | MassTransit EF Core transactional outbox on PostgreSQL |
+| Data | PostgreSQL (Azure Database for PostgreSQL), one database per service, schema by DbUp scripts |
 | Payment | Stripe.net, Checkout Session + webhook |
 | Gateway | YARP or Azure API Management (not built yet) |
-| Identity | Microsoft Entra External ID (not built yet; Inventory's stock endpoint is open until then) |
+| Identity | Identity.Api: ASP.NET Core Identity + RS256 JWT, JWKS for the other services (Inventory's stock endpoint is still open) |
 
 - Broker: RabbitMQ (container or CloudAMQP), or Azure Service Bus as a managed alternative (MassTransit supports both).
 - Hosting: Azure Container Apps (simplest) or AKS.

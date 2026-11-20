@@ -18,7 +18,8 @@ public class StockItem
     public int Available => OnHand - Reserved;
 
     // Two orders reserving the same product at once: the second save fails and its message is retried with fresh numbers.
-    public byte[] RowVersion { get; private set; } = [];
+    // Mapped to PostgreSQL's xmin system column, which changes on every update.
+    public uint Version { get; private set; }
 
     public void SetOnHand(int onHand)
     {

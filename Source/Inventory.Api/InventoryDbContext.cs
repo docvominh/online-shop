@@ -17,7 +17,7 @@ public class InventoryDbContext(DbContextOptions<InventoryDbContext> options) : 
         modelBuilder.Entity<StockItem>(item =>
             {
                 item.HasKey(i => i.ProductId);
-                item.Property(i => i.RowVersion).IsRowVersion();
+                item.Property(i => i.Version).IsRowVersion();
                 item.Ignore(i => i.Available);
             }
         );

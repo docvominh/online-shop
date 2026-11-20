@@ -1,4 +1,9 @@
 <Solution>
+  <Folder Name="/Identity/">
+    <Project Path="Identity.Api/Identity.Api.csproj" />
+    <Project Path="Identity.Database/Identity.Database.csproj" />
+    <Project Path="Identity.UnitTests/Identity.UnitTests.csproj" />
+  </Folder>
   <Folder Name="/Inventory/">
     <Project Path="Inventory.Api/Inventory.Api.csproj" />
     <Project Path="Inventory.Database/Inventory.Database.csproj" />

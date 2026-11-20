@@ -57,6 +57,32 @@ public sealed class CatalogServiceTests
     }
 
     [TestMethod]
+    public async Task SearchAsync_ShouldIgnoreCase()
+    {
+        // Arrange
+        var search = "CRIMPING";
+
+        // Act
+        var products = await sut.SearchAsync(search, null, CancellationToken.None);
+
+        // Assert
+        products.Single().FriendlyUrl.ShouldBe("crimping-tool");
+    }
+
+    [TestMethod]
+    public async Task SearchAsync_ShouldNotTreatWildcardsAsPatterns()
+    {
+        // Arrange
+        var search = "%";
+
+        // Act
+        var products = await sut.SearchAsync(search, null, CancellationToken.None);
+
+        // Assert
+        products.ShouldBeEmpty();
+    }
+
+    [TestMethod]
     public async Task SearchAsync_ShouldFilterByTag()
     {
         // Arrange

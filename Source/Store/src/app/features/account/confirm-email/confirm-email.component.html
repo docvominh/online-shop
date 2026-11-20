@@ -1,0 +1,19 @@
+<section class="section">
+    <div class="container has-text-centered">
+        <h1 class="title">Confirm email</h1>
+        @switch (status()) {
+            @case ('pending') {
+                <p>Confirming your email...</p>
+            }
+            @case ('confirmed') {
+                <p class="notification is-success">Thank you for confirming your email.</p>
+            }
+            @case ('failed') {
+                <p role="alert" class="notification is-danger">Error confirming your email.</p>
+            }
+        }
+        @if (status() !== 'pending') {
+            <a class="button mt-5" routerLink="/login">Log in</a>
+        }
+    </div>
+</section>

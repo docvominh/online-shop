@@ -12,8 +12,8 @@ var builder = WebApplication.CreateBuilder(args);
 // Product only publishes (ProductUpdated); it has no consumers yet.
 builder.Services.AddMessaging<ProductDbContext>(builder.Configuration, _ => { });
 
-// Access tokens from Microsoft Entra External ID. Authority and audience are read from
-// Authentication:Schemes:Bearer; until they are set, every admin call answers 401.
+// Access tokens from Identity.Api. Authority (Identity.Api's URL, where the signing key is published) and audience are
+// read from Authentication:Schemes:Bearer; until they are set, every admin call answers 401.
 builder.Services.AddAuthentication()
     .AddJwtBearer(options =>
         {

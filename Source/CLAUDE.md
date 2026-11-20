@@ -41,7 +41,7 @@
 ## Project General Instructions
 
 - User Vertical Slices architect
-- .NET 10, Csharp 14, AzureSQL, Microsoft Entra External ID, Azure blob storage
+- .NET 10, Csharp 14, PostgreSQL, ASP.NET Core Identity (Identity.Api issues JWTs), Azure blob storage
 - Prefer records for immutable DTOs.
 - Keep controllers thin.
 - Business logic belongs in services.

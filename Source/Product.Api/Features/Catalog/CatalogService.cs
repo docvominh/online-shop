@@ -49,9 +49,10 @@ public sealed class CatalogService(ProductDbContext db) : ICatalogService
 
         foreach (var word in (search ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
-            var pattern = $"%{word}%";
-            query = query.Where(p => EF.Functions.Like(p.Name, pattern)
-                                     || (p.ShortDescription != null && EF.Functions.Like(p.ShortDescription, pattern)));
+            // PostgreSQL compares case-sensitively, so both sides are lower-cased.
+            var lower = word.ToLowerInvariant();
+            query = query.Where(p => p.Name.ToLower().Contains(lower)
+                                     || (p.ShortDescription != null && p.ShortDescription.ToLower().Contains(lower)));
         }
 
         if (!string.IsNullOrWhiteSpace(tag))

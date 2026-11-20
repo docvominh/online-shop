@@ -7,11 +7,9 @@
     </PropertyGroup>
 
     <ItemGroup>
-        <PackageReference Include="dbup-sqlserver" Version="7.2.0"/>
+        <PackageReference Include="dbup-postgresql" Version="7.0.1"/>
         <PackageReference Include="Microsoft.Extensions.Configuration.EnvironmentVariables" Version="10.0.15"/>
         <PackageReference Include="Microsoft.Extensions.Configuration.Json" Version="10.0.15"/>
-        <!-- dbup-sqlserver brings in a vulnerable 9.0.x through Microsoft.Data.SqlClient. -->
-        <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.15"/>
     </ItemGroup>
 
 </Project>

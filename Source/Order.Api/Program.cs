@@ -19,7 +19,7 @@ builder.Services.AddMessaging<OrderDbContext>(
             .EntityFrameworkRepository(repository =>
                 {
                     repository.ExistingDbContext<OrderDbContext>();
-                    repository.UseSqlServer();
+                    repository.UsePostgres();
                 }
             );
     }

@@ -1,0 +1,96 @@
+<section class="section">
+    <div class="container">
+        <div class="columns is-centered">
+            <div class="column is-half">
+                <div class="box">
+                    @if (registered()) {
+                        <h1 class="title">Register confirmation</h1>
+                        <p>Please check your email to confirm your account.</p>
+                    } @else {
+                        <h1 class="title">Create a new account</h1>
+                        <form #form="ngForm" (ngSubmit)="submit()">
+                            <div class="field">
+                                <label class="label" for="email">Email</label>
+                                <div class="control">
+                                    <input
+                                        class="input"
+                                        id="email"
+                                        name="email"
+                                        type="email"
+                                        [(ngModel)]="email"
+                                        required
+                                        email
+                                        autocomplete="username"
+                                        placeholder="name@example.com"
+                                    />
+                                </div>
+                            </div>
+                            <div class="field">
+                                <label class="label" for="firstName">First name</label>
+                                <div class="control">
+                                    <input class="input" id="firstName" name="firstName" [(ngModel)]="firstName" required autocomplete="given-name" />
+                                </div>
+                            </div>
+                            <div class="field">
+                                <label class="label" for="lastName">Last name</label>
+                                <div class="control">
+                                    <input class="input" id="lastName" name="lastName" [(ngModel)]="lastName" autocomplete="family-name" />
+                                </div>
+                            </div>
+                            <div class="field">
+                                <label class="label" for="password">Password</label>
+                                <div class="control">
+                                    <input
+                                        class="input"
+                                        id="password"
+                                        name="password"
+                                        type="password"
+                                        [(ngModel)]="password"
+                                        required
+                                        minlength="6"
+                                        maxlength="100"
+                                        autocomplete="new-password"
+                                    />
+                                </div>
+                            </div>
+                            <div class="field">
+                                <label class="label" for="confirmPassword">Confirm password</label>
+                                <div class="control">
+                                    <input
+                                        class="input"
+                                        id="confirmPassword"
+                                        name="confirmPassword"
+                                        type="password"
+                                        [(ngModel)]="confirmPassword"
+                                        required
+                                        autocomplete="new-password"
+                                    />
+                                </div>
+                                @if (confirmPassword && confirmPassword !== password) {
+                                    <p class="help is-danger">The password and confirmation password do not match.</p>
+                                }
+                            </div>
+                            @if (error()) {
+                                <p role="alert" class="help is-danger">{{ error() }}</p>
+                            }
+                            <div class="field">
+                                <div class="control">
+                                    <button
+                                        type="submit"
+                                        class="button is-primary is-fullwidth"
+                                        [disabled]="form.invalid || busy() || password !== confirmPassword"
+                                    >
+                                        {{ busy() ? 'Please wait...' : 'Register' }}
+                                    </button>
+                                </div>
+                            </div>
+                        </form>
+                        <p>
+                            <a routerLink="/login" [queryParams]="{ returnUrl: returnUrl }">Already have an account? Log in</a>
+                        </p>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</section>

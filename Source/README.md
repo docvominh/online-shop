@@ -4,6 +4,7 @@ Checkout runs as a saga across Order, Inventory and Payment, connected by Rabbit
 
 | Service | Port (http) | Database | Owns |
 |---|---|---|---|
+| Identity.Api | 5180 | IdentityDb | users, roles, refresh tokens; issues access tokens (ASP.NET Core Identity) |
 | Order.Api | 5269 | OrderDb | orders, product price copy, **checkout saga** |
 | Inventory.Api | 5252 | InventoryDb | stock and reservations |
 | Payment.Api | 5281 | PaymentDb | Stripe Checkout sessions, Stripe webhook |
@@ -17,8 +18,9 @@ The Angular web store is in [Store/](Store/README.md).
 ## Run locally
 
 ```bash
-docker compose up -d --wait sqlserver rabbitmq       # RabbitMQ UI: http://localhost:15672 (guest / guest)
+docker compose up -d --wait postgres rabbitmq        # RabbitMQ UI: http://localhost:15672 (guest / guest)
 
+dotnet run --project Identity.Database -- --seed     # --seed adds admin@shop.test / Admin123! and customer@shop.test / Customer123!
 dotnet run --project Product.Database -- --seed      # --seed adds sample products and stock
 dotnet run --project Order.Database -- --seed
 dotnet run --project Inventory.Database -- --seed
@@ -29,6 +31,7 @@ dotnet user-secrets set "Stripe:SecretKey" "sk_test_..."     # a Stripe sandbox 
 dotnet user-secrets set "Stripe:WebhookSecret" "whsec_..."   # printed by `stripe listen`, see below
 cd ..
 
+dotnet run --project Identity.Api
 dotnet run --project Product.Api
 dotnet run --project Order.Api
 dotnet run --project Inventory.Api
@@ -58,23 +61,33 @@ curl http://localhost:5065/api/products/sample-cable-10m     # product page; des
 ```
 
 Admin, at `/api/manager/products` and `/api/manager/tags` (GET list, POST create, PUT update; products also GET by id),
-need an access token with the `Admin` role in its `roles` claim, the way Entra External ID app roles arrive. For a local
-token, use the .NET tool (it already set up `appsettings.Development.json` and the signing key in user secrets):
+need an access token from Identity.Api with the `Admin` role:
 
 ```bash
-cd Product.Api
-dotnet user-jwts create --name admin --claim name=admin --claim roles=Admin --output token
-curl -H "Authorization: Bearer <token>" http://localhost:5065/api/manager/products
+curl -X POST http://localhost:5180/api/auth/login -H 'Content-Type: application/json' \
+  -d '{"email":"admin@shop.test","password":"Admin123!"}'       # → {"accessToken":"...","expiresAt":"..."}
+curl -H "Authorization: Bearer <accessToken>" http://localhost:5065/api/manager/products
 ```
-
-For Entra, set `Authentication:Schemes:Bearer:Authority` and `ValidAudiences` for each environment.
-
-Browsers may call Product.Api and Order.Api directly only from the origins in their `Cors:AllowedOrigins`; Development
-allows the Store's dev server, `https://localhost:4200`. Use the https ports from there (Product 7277, Order 7156), since
-an https page can't call http.
 
 Every create or update publishes `ProductUpdated` with the price a customer pays (`PriceDiscounted ?? Price`), and
 Order keeps its own copy for checkout. The partner price never leaves the admin endpoints.
+
+## Sign-in (Identity.Api)
+
+ASP.NET Core Identity with email + password, under `/api/auth`: `login`, `refresh`, `revoke`, `register`, `confirm-email`,
+`forgot-password`, `reset-password`.
+
+- **Access token**: a JWT (RS256, 15 min) with `sub`, `email`, `name` and `roles`. The store keeps it in memory only.
+- **Refresh token**: an HttpOnly, Secure, SameSite=Strict cookie on `/api/auth`, valid 14 days. Only its SHA-256 hash is
+  stored (`RefreshTokens` table), and every refresh replaces it, so each one works once.
+- **Other services** set `Authentication:Schemes:Bearer:Authority` to Identity.Api's URL and fetch its public key from
+  `/.well-known/jwks.json`; only Identity.Api holds the private key, so no other service can create tokens.
+- **Signing key**: `Jwt:SigningKey` (RSA private key, PEM) from user secrets or Key Vault. Development may leave it out:
+  a key is created once in your local app data (`~/Library/Application Support/online-shop/` on macOS) and reused.
+- **Emails** (confirm email, reset password) go through Azure Communication Services when
+  `ConnectionStrings:AzureCommunicationService` and `Email:SenderAddress` are set. Locally they are written to
+  Identity.Api's console instead, with the link to open. `Email:ClientUrl` is the store origin used in the links.
+- Register and forgot-password are limited to 5 calls per client IP every 15 minutes.
 
 ## Try a checkout
 
@@ -106,4 +119,4 @@ After changing a DbContext, add a new numbered script with the matching change.
 dotnet test OnlineShop.slnx
 ```
 
-The saga is tested with MassTransit's in-memory test harness, so no RabbitMQ or SQL Server is needed.
+The saga is tested with MassTransit's in-memory test harness, so no RabbitMQ or PostgreSQL is needed.

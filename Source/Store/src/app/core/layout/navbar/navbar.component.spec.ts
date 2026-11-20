@@ -1,28 +1,52 @@
+import { computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
+import { AuthService } from '../../auth/auth.service';
+import { JwtClaims } from '../../auth/jwt';
 import { NavbarComponent } from './navbar.component';
 
 describe('NavbarComponent', () => {
     afterEach(() => localStorage.removeItem('current-cart'));
 
-    function render() {
+    function render(user: JwtClaims | null = null) {
+        const current = signal(user);
+        const auth = { user: current, isAuthenticated: computed(() => current() !== null), logout: jasmine.createSpy('logout').and.resolveTo() };
         TestBed.configureTestingModule({
             imports: [NavbarComponent],
-            providers: [provideRouter([{ path: '**', children: [] }])],
+            providers: [provideRouter([{ path: '**', children: [] }]), { provide: AuthService, useValue: auth }],
         });
         const fixture = TestBed.createComponent(NavbarComponent);
         fixture.detectChanges();
         const element = fixture.nativeElement as HTMLElement;
         const links = () => Array.from(element.querySelectorAll('a')).map(a => a.textContent!.trim());
-        return { fixture, element, links };
+        return { fixture, element, links, auth };
     }
 
-    it('shows the product categories, and no login until the store has one', () => {
+    it('shows the product categories and a login link for guests', () => {
         const { element, links } = render();
         expect(links()).toContain('Fuse box');
         expect(element.querySelector('a[href="/category/fuse-box"]')).not.toBeNull();
-        expect(element.querySelector('a[href^="/login"]')).toBeNull();
+        expect(element.querySelector('a[href^="/login?returnUrl="]')).not.toBeNull();
+        expect(links()).not.toContain('Log out');
+    });
+
+    it('shows the user name and account links when signed in', () => {
+        const { links } = render({ name: 'Minh Pham', roles: [] });
+        expect(links()).toContain('Minh Pham');
+        expect(links()).toContain('Log out');
         expect(links()).not.toContain('Manager');
+        expect(links()).not.toContain('Login');
+    });
+
+    it('shows the manager link only to admins', () => {
+        expect(render({ email: 'admin@test.com', roles: ['Admin'] }).links()).toContain('Manager');
+    });
+
+    it('does not return to one-time pages after login', async () => {
+        const { fixture, element } = render();
+        await TestBed.inject(Router).navigateByUrl('/confirm-email?userId=u&code=c');
+        fixture.detectChanges();
+        expect(element.querySelector('a[href="/login?returnUrl=%2F"]')).not.toBeNull();
     });
 
     it('shows the cart count from storage', () => {
@@ -33,6 +57,14 @@ describe('NavbarComponent', () => {
     it('hides the cart count when storage is empty or corrupt', () => {
         localStorage.setItem('current-cart', '{not json');
         expect(render().element.querySelector('.cart-count')).toBeNull();
+    });
+
+    it('logs out and returns home', async () => {
+        const { fixture, auth } = render({ name: 'Minh', roles: [] });
+        const navigate = spyOn(TestBed.inject(Router), 'navigateByUrl').and.resolveTo(true);
+        await fixture.componentInstance.logout();
+        expect(auth.logout).toHaveBeenCalled();
+        expect(navigate).toHaveBeenCalledWith('/');
     });
 
     it('opens the search page for the typed text, and ignores a blank search', () => {

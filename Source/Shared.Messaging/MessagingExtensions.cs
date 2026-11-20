@@ -10,7 +10,7 @@ public static class MessagingExtensions
 {
     // Registers the service's database and RabbitMQ with a transactional outbox, so a database change and the messages it
     // causes are saved together and nothing is lost or sent twice if the service crashes in between.
-    //   ConnectionStrings:Database  SQL Server database of this service
+    //   ConnectionStrings:Database  PostgreSQL database of this service
     //   ConnectionStrings:RabbitMq  amqp://user:password@host:5672
     public static IServiceCollection AddMessaging<TDbContext>(
         this IServiceCollection services,
@@ -18,7 +18,7 @@ public static class MessagingExtensions
         Action<IBusRegistrationConfigurator> configure
     ) where TDbContext : DbContext
     {
-        services.AddDbContext<TDbContext>(options => options.UseSqlServer(configuration.GetConnectionString("Database")));
+        services.AddDbContext<TDbContext>(options => options.UseNpgsql(configuration.GetConnectionString("Database")));
 
         services.AddMassTransit(bus =>
             {
@@ -27,7 +27,7 @@ public static class MessagingExtensions
                 // Messages published outside a consumer (e.g. from a controller) are written to the outbox on SaveChanges.
                 bus.AddEntityFrameworkOutbox<TDbContext>(outbox =>
                     {
-                        outbox.UseSqlServer();
+                        outbox.UsePostgres();
                         outbox.UseBusOutbox();
                     }
                 );
