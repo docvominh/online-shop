@@ -1,0 +1,25 @@
+@let item = product();
+<!-- The whole card is one link; the photo is shown whole (contain), not cropped. -->
+<a class="card product-card" [routerLink]="['/product', item.friendlyUrl]">
+    <div class="card-image">
+        <figure class="image is-4by3 product-image">
+            <img [src]="item.productImage" [alt]="item.name" loading="lazy" decoding="async" />
+        </figure>
+    </div>
+    <div class="card-content">
+        <p class="product-card-name">{{ item.name }}</p>
+        @if (item.shortDescription) {
+            <p class="product-card-description is-size-7">{{ item.shortDescription }}</p>
+        }
+        <div class="is-flex is-justify-content-space-between is-align-items-center product-card-price">
+            <div>
+                @if (item.priceDiscounted != null) {
+                    <span class="product-card-price-discount mr-1">{{ item.price | price }}</span>
+                    <span class="product-card-price-main">{{ item.priceDiscounted | price }}</span>
+                } @else {
+                    <span class="product-card-price-main">{{ item.price | price }}</span>
+                }
+            </div>
+        </div>
+    </div>
+</a>

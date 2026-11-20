@@ -1,0 +1,86 @@
+// Ported from Web/wwwroot/css/site.css (home).
+.home {
+    margin-top: 16px;
+    margin-bottom: 16px;
+}
+
+$brand: #e10a1e;
+
+// Same side inset as the category sections (column gap), so every block lines up with the product cards.
+.home-inset {
+    margin-inline: var(--bulma-column-gap);
+}
+
+// Dark banner with the brand red: what the shop sells, why to trust it, and the two main actions.
+.hero-banner {
+    margin-top: 30px;
+    background: linear-gradient(120deg, #1b1f22 0%, #2b3034 60%, #3a1a1d 100%);
+    border-radius: 6px;
+    color: #fff;
+    padding: 2.5rem 2rem;
+
+    .buttons {
+        margin-top: 1.5rem;
+    }
+}
+
+.hero-eyebrow {
+    color: #ff9aa3;
+    font-size: 0.85rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.hero-title {
+    color: #fff;
+    font-size: clamp(1.6rem, 1.1rem + 2vw, 2.5rem);
+    font-weight: 700;
+    line-height: 1.2;
+    margin: 0.5rem 0 0.75rem;
+    max-width: 22em;
+}
+
+.hero-subtitle {
+    color: #d4d7da;
+    font-size: 1.1rem;
+    max-width: 36em;
+}
+
+.hero-primary {
+    background-color: $brand;
+    border-color: $brand;
+    color: #fff;
+    font-weight: 600;
+
+    &:hover {
+        background-color: #c00819;
+        color: #fff;
+    }
+}
+
+.hero-points {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.5rem;
+    margin-top: 1.5rem;
+    color: #e8eaec;
+
+    li::before {
+        content: '✓';
+        color: $brand;
+        font-weight: 700;
+        margin-right: 0.4rem;
+    }
+}
+
+// Keeps the product grid visible below the fixed navbar after "Shop new products".
+#shop {
+    scroll-margin-top: 4rem;
+}
+
+@media screen and (max-width: 768px) {
+    .hero-banner {
+        padding: 1.75rem 1.25rem;
+    }
+}

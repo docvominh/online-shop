@@ -1,0 +1,19 @@
+// Bulma 1.0.4 makes the gap from .column padding and cancels it at the outer edges with negative
+// .columns margins. The host padding gives those margins room, so nothing overflows the container.
+:host {
+    display: block;
+    padding-inline: var(--bulma-column-gap);
+}
+
+// Ported from Web/wwwroot/css/site.css (home).
+.home-title {
+    background-color: #fff;
+    padding: 10px 12px 10px 10px;
+    border-left: 2px solid #e10a1e;
+}
+
+.view-all {
+    color: #e10a1e;
+    font-weight: 500;
+    white-space: nowrap;
+}

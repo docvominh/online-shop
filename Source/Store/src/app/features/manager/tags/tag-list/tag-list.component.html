@@ -1,0 +1,75 @@
+<div class="level">
+    <h1 class="title is-4 level-left">Tag</h1>
+    <button type="button" class="button is-success level-right" (click)="open()">
+        <span class="icon is-small"><i class="fa-solid fa-plus"></i></span>
+        <span>New Tag</span>
+    </button>
+</div>
+@if (error() && !editing()) {
+    <p class="help is-danger" role="alert">{{ error() }}</p>
+}
+<app-table-controls [state]="table" />
+<table class="table is-bordered is-striped">
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Path</th>
+            <th>Description</th>
+            <th>Action</th>
+        </tr>
+    </thead>
+    <tbody>
+        @for (tag of table.visible(); track tag.id) {
+            <tr>
+                <td>{{ tag.name }}</td>
+                <td>{{ tag.path }}</td>
+                <td>{{ tag.description }}</td>
+                <td class="actions">
+                    <button type="button" class="button is-small is-white" title="Edit" (click)="open(tag)">
+                        <i class="fa-regular fa-pen-to-square"></i>
+                    </button>
+                </td>
+            </tr>
+        } @empty {
+            <tr>
+                <td colspan="4">No tags.</td>
+            </tr>
+        }
+    </tbody>
+</table>
+
+@if (editing(); as editing) {
+    <div class="modal is-active">
+        <div class="modal-background" (click)="close()"></div>
+        <form class="modal-card" #form="ngForm" (ngSubmit)="save()">
+            <header class="modal-card-head">
+                <p class="modal-card-title">{{ editing.id === null ? 'Create new tag' : 'Update Tag' }}</p>
+                <button type="button" class="delete" aria-label="close" (click)="close()"></button>
+            </header>
+            <section class="modal-card-body">
+                <div class="field">
+                    <label class="label required" for="tagName">Name</label>
+                    <input class="input" id="tagName" name="name" [(ngModel)]="editing.tag.name" required maxlength="50" />
+                    @if (fieldErrors()['name']) {
+                        <p class="help is-danger">{{ fieldErrors()['name'] }}</p>
+                    }
+                </div>
+                <div class="field">
+                    <label class="label" for="tagPath">Path</label>
+                    <input class="input" id="tagPath" name="path" [(ngModel)]="editing.tag.path" />
+                </div>
+                <div class="field">
+                    <label class="label" for="tagDescription">Description</label>
+                    <input class="input" id="tagDescription" name="description" [(ngModel)]="editing.tag.description" />
+                </div>
+                @if (error()) {
+                    <p class="help is-danger" role="alert">{{ error() }}</p>
+                }
+            </section>
+            <footer class="modal-card-foot buttons is-right">
+                <button type="button" class="button is-warning" (click)="close()">Cancel</button>
+                <button type="submit" class="button is-success" [disabled]="form.invalid || saving()">Save</button>
+            </footer>
+        </form>
+    </div>
+}

@@ -1,0 +1,63 @@
+<div class="container is-max-widescreen mt-4 mb-4 p-3">
+    @if (product(); as product) {
+        <div class="column passdingless has-background-white">
+            <div class="columns">
+                <div class="column is-5">
+                    <figure class="main-image">
+                        <img [src]="product.productImage" [alt]="product.name" />
+                    </figure>
+                </div>
+
+                <div class="column is-7 pt-0">
+                    <h1 class="product-name">{{ product.name }}</h1>
+                    @if (product.shortDescription) {
+                        <p>{{ product.shortDescription }}</p>
+                    }
+
+                    @if (product.priceDiscounted != null) {
+                        <span class="price-original mr-1">{{ product.price | price }}</span>
+                        <span class="price">{{ product.priceDiscounted | price }}</span>
+                    } @else {
+                        <span class="price">{{ product.price | price }}</span>
+                    }
+
+                    <!-- The main action: quantity and a large brand-red button, full width on phones. -->
+                    <div class="buy mt-4">
+                        <div class="quantity">
+                            <button type="button" class="button decrease" (click)="step(-1)" aria-label="Decrease quantity">−</button>
+                            <input class="input" type="number" min="1" [max]="maxQuantity" step="1" [(ngModel)]="quantity" aria-label="Quantity" />
+                            <button type="button" class="button increase" (click)="step(1)" aria-label="Increase quantity">+</button>
+                        </div>
+                        <button type="button" class="button is-primary add-to-cart" (click)="addToCart()">
+                            <i class="fa-solid fa-cart-shopping mr-2" aria-hidden="true"></i>
+                            Add to cart
+                        </button>
+                    </div>
+                    @if (message(); as message) {
+                        <p class="help mt-2" [class.is-success]="message.type === 'success'" [class.is-danger]="message.type === 'danger'" role="status">
+                            {{ message.text }}
+                        </p>
+                    }
+
+                    <ul class="trust mt-4">
+                        <li>
+                            <i class="fa-solid fa-truck-fast" aria-hidden="true"></i><span><b>Free shipping</b> within Australia on orders over AU$300</span>
+                        </li>
+                        <li><i class="fa-solid fa-arrow-rotate-left" aria-hidden="true"></i><span>Goods can be exchanged* within 7 days</span></li>
+                    </ul>
+                </div>
+            </div>
+
+            <h2 class="title is-4 mt-5">Description</h2>
+            <!-- Rendered from Markdown by the Api; Angular sanitises it on binding. -->
+            <div class="content description" [innerHTML]="product.descriptionHtml"></div>
+        </div>
+    } @else if (error()) {
+        <div class="notification is-danger" role="alert">
+            {{ error() }}
+            <a class="button is-small ml-2" routerLink="/">Back to home</a>
+        </div>
+    } @else {
+        <p>Loading...</p>
+    }
+</div>

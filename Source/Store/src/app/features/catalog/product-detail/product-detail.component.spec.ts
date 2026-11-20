@@ -1,0 +1,97 @@
+import { TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { Title } from '@angular/platform-browser';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { BehaviorSubject } from 'rxjs';
+import { CART_STORAGE_KEY, CartService } from '../../../core/cart.service';
+import { ProductDetailComponent } from './product-detail.component';
+import { ProductDetail } from '../catalog.models';
+
+describe('ProductDetailComponent', () => {
+    let http: HttpTestingController;
+    const params = new BehaviorSubject(convertToParamMap({ url: 'busbar' }));
+    const product: ProductDetail = {
+        id: 'p3',
+        friendlyUrl: 'busbar',
+        name: 'Busbar',
+        productImage: 'x.png',
+        descriptionHtml: '<h1>Specs</h1><script>alert(1)</script>',
+        price: 50,
+        priceDiscounted: 40,
+        largeItem: false,
+        tags: ['busbar'],
+    };
+
+    async function render() {
+        TestBed.configureTestingModule({
+            imports: [ProductDetailComponent],
+            providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([]), { provide: ActivatedRoute, useValue: { paramMap: params } }],
+        });
+        http = TestBed.inject(HttpTestingController);
+        const fixture = TestBed.createComponent(ProductDetailComponent);
+        fixture.detectChanges();
+        http.expectOne('/api/products/busbar').flush(product);
+        await fixture.whenStable();
+        fixture.detectChanges();
+        return { fixture, component: fixture.componentInstance, element: fixture.nativeElement as HTMLElement };
+    }
+    afterEach(() => {
+        http.verify();
+        localStorage.removeItem(CART_STORAGE_KEY);
+    });
+
+    it('shows the product with discounted price and sanitised description', async () => {
+        const { element } = await render();
+        expect(element.querySelector('h1.product-name')?.textContent).toBe('Busbar');
+        expect(element.querySelector('.price-original')?.textContent?.trim()).toBe('$50');
+        expect(element.querySelector('.price')?.textContent?.trim()).toBe('$40');
+        expect(element.querySelector('.description h1')?.textContent).toBe('Specs');
+        expect(element.querySelector('.description script')).toBeNull();
+        expect(TestBed.inject(Title).getTitle()).toBe('Busbar');
+    });
+
+    it('adds the chosen quantity to the cart', async () => {
+        const { component, fixture, element } = await render();
+        component.step(1);
+        component.step(1);
+        component.addToCart();
+        fixture.detectChanges();
+        expect(TestBed.inject(CartService).items()).toEqual([{ id: 'p3', quantity: 3 }]);
+        expect(element.querySelector('[role="status"]')?.textContent).toContain('Added 3');
+    });
+
+    it('rejects an invalid quantity without touching the cart', async () => {
+        const { component, fixture, element } = await render();
+        for (const quantity of [0, 1001, 2.5]) {
+            component.quantity = quantity;
+            component.addToCart();
+        }
+        fixture.detectChanges();
+        expect(TestBed.inject(CartService).count()).toBe(0);
+        expect(element.querySelector('.help.is-danger')?.textContent).toContain('between 1 and 1000');
+    });
+
+    it('keeps the stepper within 0 and the maximum', async () => {
+        const { component } = await render();
+        component.step(-5);
+        expect(component.quantity).toBe(0);
+        component.quantity = 1000;
+        component.step(1);
+        expect(component.quantity).toBe(1000);
+    });
+
+    it('shows not found for an unknown or unpublished product', async () => {
+        TestBed.configureTestingModule({
+            imports: [ProductDetailComponent],
+            providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([]), { provide: ActivatedRoute, useValue: { paramMap: params } }],
+        });
+        http = TestBed.inject(HttpTestingController);
+        const fixture = TestBed.createComponent(ProductDetailComponent);
+        fixture.detectChanges();
+        http.expectOne('/api/products/busbar').flush(null, { status: 404, statusText: 'Not Found' });
+        await fixture.whenStable();
+        fixture.detectChanges();
+        expect((fixture.nativeElement as HTMLElement).querySelector('[role="alert"]')?.textContent).toContain('Product not found.');
+    });
+});

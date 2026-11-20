@@ -1,0 +1,39 @@
+<div class="container is-max-widescreen home">
+    <!-- Edit the copy here to match how you describe the business. -->
+    <section class="hero-banner home-inset">
+        <p class="hero-eyebrow">Ships from Victoria - Australia</p>
+        <h1 class="hero-title">Power distribution parts for 4WDs, canopies and caravans</h1>
+        <p class="hero-subtitle">Busbars, fuse boxes, Anderson plugs and billet panels for clean, safe 12V/24V installs.</p>
+        <div class="buttons">
+            <a class="button is-medium hero-primary" href="#shop">Shop new products</a>
+            <a class="button is-medium is-light is-outlined" [href]="'tel:' + business.phone">Call {{ business.phoneDisplay }}</a>
+        </div>
+        <ul class="hero-points">
+            <li>Free shipping over AU$300</li>
+            <li>7-day exchange</li>
+            <li>Secure card payment</li>
+        </ul>
+    </section>
+
+    <section class="mt-5 home-inset" aria-labelledby="shop-by-category">
+        <h2 id="shop-by-category" class="title is-5">Shop by category</h2>
+        <div class="tags">
+            @for (category of categories; track category.slug) {
+                <a class="tag is-medium" [routerLink]="['/category', category.slug]">{{ category.name }}</a>
+            }
+        </div>
+    </section>
+
+    @if (latest(); as latest) {
+        <div id="shop">
+            <app-category-section [category]="latest" />
+        </div>
+    } @else if (error()) {
+        <div class="notification is-danger mt-4" role="alert">
+            {{ error() }}
+            <button type="button" class="button is-small ml-2" (click)="load()">Retry</button>
+        </div>
+    } @else {
+        <p class="mt-4">Loading...</p>
+    }
+</div>

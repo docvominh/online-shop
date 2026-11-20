@@ -1,0 +1,72 @@
+@import 'bulma/css/bulma.min.css';
+@import '@fortawesome/fontawesome-free/css/fontawesome.min.css';
+@import '@fortawesome/fontawesome-free/css/solid.min.css';
+
+:root {
+    --bulma-link-text: black;
+}
+
+// Bulma overrides. Global variables (colors, --bulma-radius, --bulma-column-gap) go on :root, but
+// component variables are declared on the component itself (e.g. .card), so they must be overridden
+// on that selector; this file loads after Bulma, so the same specificity wins.
+.card {
+    --bulma-card-content-padding: 1rem;
+}
+
+// Primary buttons use the brand red. Bulma builds the button colour from HSL variables, and its
+// [disabled] rule falls back to --bulma-primary (teal), so each state is set explicitly.
+$brand: #e10a1e;
+$brand-dark: #c00819;
+
+.button.is-primary {
+    background-color: $brand;
+    border-color: $brand;
+    color: #fff;
+    font-weight: 600;
+
+    &:hover,
+    &:focus-visible {
+        background-color: $brand-dark;
+        border-color: $brand-dark;
+        color: #fff;
+    }
+
+    &[disabled] {
+        background-color: $brand;
+        border-color: $brand;
+    }
+}
+
+.fa,
+.fa-brands,
+.fa-classic,
+.fa-regular,
+.fa-solid,
+.fab,
+.far,
+.fas {
+    --fa-style: 400;
+}
+
+// Mandatory form fields: <label class="label required">.
+.label.required::after {
+    content: ' *';
+    color: var(--bulma-danger);
+}
+
+:focus-visible {
+    outline: 3px solid #4cb7c7;
+    outline-offset: 3px;
+}
+
+// Quantity inputs have their own −/+ buttons, so hide the browser's number spinner.
+.quantity input[type='number'] {
+    appearance: textfield;
+    -moz-appearance: textfield;
+
+    &::-webkit-outer-spin-button,
+    &::-webkit-inner-spin-button {
+        -webkit-appearance: none;
+        margin: 0;
+    }
+}

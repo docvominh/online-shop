@@ -1,0 +1,13 @@
+User-agent: *
+Disallow: /api/
+Disallow: /manager
+Disallow: /user/
+Disallow: /order/
+Disallow: /login
+Disallow: /register
+Disallow: /confirm-email
+Disallow: /forgot-password
+Disallow: /reset-password
+Disallow: /external-login
+
+Sitemap: https://custom-electrical.com.au/sitemap.xml

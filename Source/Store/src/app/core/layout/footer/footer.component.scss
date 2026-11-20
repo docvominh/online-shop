@@ -1,0 +1,17 @@
+// Ported from Web/wwwroot/css/site.css (Footer section).
+.footer-section {
+    background-color: #242729;
+    color: #fff;
+}
+
+.footer-section a {
+    color: inherit;
+}
+
+.footer-section .column {
+    flex-basis: auto;
+}
+
+.footer-logo {
+    width: 100px;
+}

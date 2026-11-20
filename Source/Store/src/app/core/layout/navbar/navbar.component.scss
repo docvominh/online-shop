@@ -1,0 +1,124 @@
+// Ported from Web/wwwroot/css/site.css (NAV section).
+.page-header {
+    background: #fff;
+    box-shadow: 0 0 5px 0 rgba(0, 0, 0, 0.25);
+}
+
+.logo {
+    width: 3rem;
+    height: 3rem;
+    max-height: 3rem;
+}
+
+// Red underline on hover, except for the right-hand icons and dropdown parents.
+.navbar-item::before {
+    content: ' ';
+    display: none;
+    position: absolute;
+    width: 100%;
+    left: 0;
+    bottom: 0;
+    height: 0.2rem;
+    background-color: #e10a1e;
+}
+
+.navbar-item:hover::before {
+    display: block;
+}
+
+.has-dropdown::before,
+.navbar-dropdown .navbar-item::before,
+.navbar-end .navbar-item::before,
+.navbar-end-mobile .navbar-item::before {
+    display: none !important;
+}
+.navbar-link {
+    gap: 0;
+}
+.navbar-link:not(.is-arrowless)::after {
+    border-color: #404654;
+}
+
+.navbar-dropdown .navbar-item {
+    font-size: 16px;
+    padding: 12px;
+}
+
+.navbar-end-mobile {
+    display: flex;
+    justify-content: flex-end;
+    align-items: stretch;
+    margin-inline-start: auto;
+}
+
+.mobile-dropdown {
+    position: absolute;
+    top: 50px;
+    width: 300px;
+}
+
+.cart-count {
+    border-radius: 50%;
+    background-color: #e10a1e;
+    color: #fff;
+    padding: 0 0.35rem;
+    font-size: 0.7rem;
+    margin-left: -2px;
+}
+
+.shake {
+    animation: shake 1s 1;
+}
+@keyframes shake {
+    0%,
+    100% {
+        transform: translate(1px, 1px) rotate(0deg);
+    }
+    20% {
+        transform: translate(-3px, 0) rotate(1deg);
+    }
+    40% {
+        transform: translate(1px, -1px) rotate(1deg);
+    }
+    60% {
+        transform: translate(-3px, 1px) rotate(0deg);
+    }
+    80% {
+        transform: translate(-1px, -1px) rotate(1deg);
+    }
+}
+
+.desktop-search {
+    // The red hover underline is for links, not the search box.
+    &::before {
+        display: none !important;
+    }
+
+    .input {
+        width: 16rem;
+    }
+}
+
+.header-search .field {
+    margin-bottom: 0;
+}
+
+.search-button {
+    background-color: #e10a1e;
+    border-color: #e10a1e;
+    color: #fff;
+    font-weight: 600;
+
+    &:hover,
+    &:focus-visible {
+        background-color: #c00819;
+        color: #fff;
+    }
+}
+
+// Phones: full-width row under the header, over the page, while open.
+.mobile-search {
+    background: #fff;
+    box-shadow: 0 4px 6px -2px rgba(0, 0, 0, 0.15);
+    padding: 0.5rem 0.75rem 0.75rem;
+}

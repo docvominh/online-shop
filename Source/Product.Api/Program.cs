@@ -5,6 +5,7 @@ using Product.Api.Features.Catalog;
 using Product.Api.Features.Manage;
 
 using Shared.Messaging;
+using Shared.Web;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -22,6 +23,9 @@ builder.Services.AddAuthentication()
         }
     );
 builder.Services.AddAuthorization();
+
+// Browser origins allowed to call the Api directly, e.g. the Store's dev server (Cors:AllowedOrigins).
+builder.Services.AddConfiguredCors(builder.Configuration);
 
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<ICatalogService, CatalogService>();
@@ -43,6 +47,7 @@ if (app.Environment.IsDevelopment())
 
 app.UseExceptionHandler();
 app.UseHttpsRedirection();
+app.UseCors();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();

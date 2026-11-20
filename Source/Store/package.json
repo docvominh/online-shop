@@ -1,0 +1,47 @@
+{
+    "name": "online-shop-store",
+    "version": "0.0.0",
+    "scripts": {
+        "ng": "ng",
+        "start": "node --disable-warning=UnsupportedWarning node_modules/@angular/cli/bin/ng.js serve",
+        "build": "ng build",
+        "watch": "ng build --watch --configuration development",
+        "test": "ng test",
+        "lint": "oxlint",
+        "format": "prettier --write .",
+        "format:check": "prettier --check .",
+        "cert": "mkdir -p .cert && dotnet dev-certs https --export-path .cert/localhost.pem --format Pem --no-password"
+    },
+    "private": true,
+    "dependencies": {
+        "@angular/animations": "^18.2.0",
+        "@angular/common": "^18.2.0",
+        "@angular/compiler": "^18.2.0",
+        "@angular/core": "^18.2.0",
+        "@angular/forms": "^18.2.0",
+        "@angular/platform-browser": "^18.2.0",
+        "@angular/platform-browser-dynamic": "^18.2.0",
+        "@angular/router": "^18.2.0",
+        "@fortawesome/fontawesome-free": "^7.3.1",
+        "@toast-ui/editor": "^3.2.2",
+        "bulma": "^1.0.4",
+        "rxjs": "~7.8.0",
+        "tslib": "^2.3.0",
+        "zone.js": "~0.14.10"
+    },
+    "devDependencies": {
+        "@angular-devkit/build-angular": "^18.2.20",
+        "@angular/cli": "^18.2.20",
+        "@angular/compiler-cli": "^18.2.0",
+        "@types/jasmine": "~5.1.0",
+        "jasmine-core": "~5.2.0",
+        "karma": "~6.4.0",
+        "karma-chrome-launcher": "~3.2.0",
+        "karma-coverage": "~2.2.0",
+        "karma-jasmine": "~5.1.0",
+        "karma-jasmine-html-reporter": "~2.1.0",
+        "oxlint": "^1.78.0",
+        "prettier": "^3.9.6",
+        "typescript": "~5.5.2"
+    }
+}

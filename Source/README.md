@@ -9,7 +9,10 @@ Checkout runs as a saga across Order, Inventory and Payment, connected by Rabbit
 | Payment.Api | 5281 | PaymentDb | Stripe Checkout sessions, Stripe webhook |
 | Product.Api | 5065 | ProductDb | products and tags; public catalog and admin pages; publishes `ProductUpdated` |
 
-Shared projects: `Shared.Contracts` (saga messages), `Shared.Messaging` (RabbitMQ + transactional outbox setup), `Shared.Database` (DbUp runner).
+Shared projects: `Shared.Contracts` (saga messages), `Shared.Messaging` (RabbitMQ + transactional outbox setup), `Shared.Database` (DbUp runner),
+`Shared.Web` (HTTP setup such as CORS), tested in `Shared.UnitTests`.
+
+The Angular web store is in [Store/](Store/README.md).
 
 ## Run locally
 
@@ -65,6 +68,10 @@ curl -H "Authorization: Bearer <token>" http://localhost:5065/api/manager/produc
 ```
 
 For Entra, set `Authentication:Schemes:Bearer:Authority` and `ValidAudiences` for each environment.
+
+Browsers may call Product.Api and Order.Api directly only from the origins in their `Cors:AllowedOrigins`; Development
+allows the Store's dev server, `https://localhost:4200`. Use the https ports from there (Product 7277, Order 7156), since
+an https page can't call http.
 
 Every create or update publishes `ProductUpdated` with the price a customer pays (`PriceDiscounted ?? Price`), and
 Order keeps its own copy for checkout. The partner price never leaves the admin endpoints.

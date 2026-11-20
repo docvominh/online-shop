@@ -1,0 +1,76 @@
+// Ported from Web/wwwroot/css/site.css (product card).
+.product-card {
+    display: block;
+    border-radius: 6px;
+    height: 100%;
+    color: inherit;
+    overflow: hidden;
+    transition:
+        transform 0.15s ease,
+        box-shadow 0.15s ease;
+
+    &:hover,
+    &:focus-visible {
+        transform: translateY(-3px);
+        box-shadow: 0 8px 20px rgba(0, 0, 0, 0.12);
+    }
+
+    &:hover .product-card-name {
+        color: #e10a1e;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .product-card {
+        transition: none;
+
+        &:hover,
+        &:focus-visible {
+            transform: none;
+        }
+    }
+}
+
+@media screen and (min-width: 768px) {
+    .product-card {
+        min-height: 320px;
+    }
+}
+
+// White backdrop so photos with different backgrounds sit on the same surface.
+.product-image {
+    background: #fff;
+    border-bottom: 1px solid #f0f0f0;
+
+    img {
+        object-fit: contain;
+        padding: 0.5rem;
+    }
+}
+
+.product-card-description {
+    color: #6b6b6b;
+}
+
+.product-card-name {
+    color: #3d494b;
+    font-size: 1rem;
+    font-weight: 500;
+    margin-bottom: 0.5rem;
+}
+
+.product-card-price {
+    margin-top: 10px;
+}
+
+.product-card-price-main {
+    color: #007a48;
+    font-size: 1.25rem;
+    font-weight: 500;
+}
+
+.product-card-price-discount {
+    color: #929292;
+    font-size: 1rem;
+    text-decoration: line-through;
+}

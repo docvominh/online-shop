@@ -1,0 +1,84 @@
+import { Component, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, Router } from '@angular/router';
+import { ManagedTag, ProductForm, ProductSize } from '../../manager.models';
+import { ManagerService } from '../../manager.service';
+import { TagPickerComponent } from './tag-picker.component';
+import { MarkdownEditorComponent } from './markdown-editor.component';
+import { addressErrors } from '../../../../shared/address-errors';
+
+const LIST_URL = '/manager/products';
+
+@Component({
+    selector: 'app-product-compose',
+    standalone: true,
+    imports: [FormsModule, TagPickerComponent, MarkdownEditorComponent],
+    templateUrl: './product-compose.component.html',
+    styleUrls: ['./product-compose.component.scss'],
+})
+export class ProductComposeComponent {
+    private readonly manager = inject(ManagerService);
+    private readonly router = inject(Router);
+    // Null when composing a new product.
+    readonly id = inject(ActivatedRoute).snapshot.paramMap.get('id');
+    readonly sizes: ProductSize[] = ['Small', 'Medium', 'Large'];
+    readonly tags = signal<ManagedTag[]>([]);
+    readonly loaded = signal(false);
+    readonly saving = signal(false);
+    readonly error = signal('');
+    readonly fieldErrors = signal<Record<string, string>>({});
+    product: ProductForm = {
+        name: '',
+        friendlyUrl: '',
+        productImage: '',
+        shortDescription: '',
+        description: '',
+        productSize: 'Small',
+        price: null,
+        priceDiscounted: null,
+        pricePartner: null,
+        publish: false,
+        tagIds: [],
+    };
+
+    constructor() {
+        this.load();
+    }
+
+    async save(): Promise<void> {
+        if (this.saving()) return;
+        if (!this.product.tagIds.length) {
+            this.fieldErrors.set({ selectedTagIds: 'Tag is required' });
+            return;
+        }
+        this.saving.set(true);
+        this.error.set('');
+        this.fieldErrors.set({});
+        try {
+            const { id: _id, tagIds, ...product } = this.product;
+            await this.manager.saveProduct(this.id, { ...product, selectedTagIds: tagIds });
+            await this.router.navigateByUrl(LIST_URL);
+        } catch (error) {
+            const { fields, general } = addressErrors(error);
+            this.fieldErrors.set(fields);
+            this.error.set(general.join(' ') || (Object.keys(fields).length ? 'Please check the highlighted fields.' : 'Unable to save the product.'));
+        } finally {
+            this.saving.set(false);
+        }
+    }
+
+    cancel(): void {
+        if (confirm('Cancel compose product, all data will be lost')) this.router.navigateByUrl(LIST_URL);
+    }
+
+    private async load(): Promise<void> {
+        try {
+            const [tags, product] = await Promise.all([this.manager.tags(), this.id === null ? null : this.manager.product(this.id)]);
+            this.tags.set(tags);
+            if (product) this.product = product;
+            this.loaded.set(true);
+        } catch {
+            this.error.set('Unable to load the product.');
+        }
+    }
+}

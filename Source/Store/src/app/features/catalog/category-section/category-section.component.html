@@ -1,0 +1,22 @@
+@let c = category();
+<div class="columns is-mobile is-multiline mt-4">
+    <div class="column is-12">
+        <div class="home-title is-flex is-justify-content-space-between is-align-items-center">
+            @if (headingLevel() === 1) {
+                <h1 class="title is-5 mb-0">{{ c.name }}</h1>
+            } @else {
+                <h2 class="title is-5 mb-0">{{ c.name }}</h2>
+            }
+            @if (viewAll() && c.productCount > c.products.length) {
+                <a class="view-all" [routerLink]="['/category', c.slug]">View all {{ c.productCount }} →</a>
+            }
+        </div>
+    </div>
+    @for (product of c.products; track product.id) {
+        <div class="column is-3-desktop is-6-mobile">
+            <app-product-card [product]="product" />
+        </div>
+    } @empty {
+        <p class="column is-12">No products in this category yet.</p>
+    }
+</div>

@@ -1,0 +1,100 @@
+<h1 class="title is-4 has-text-centered">{{ id === null ? 'Create Product' : 'Edit Product' }}</h1>
+@if (error()) {
+    <p class="notification is-danger is-light" role="alert">{{ error() }}</p>
+}
+@if (loaded()) {
+    <form #form="ngForm" (ngSubmit)="save()">
+        <div class="columns">
+            <div class="column is-8">
+                <div class="field">
+                    <label class="label required" for="name">Name</label>
+                    <input class="input" id="name" name="name" [(ngModel)]="product.name" required />
+                    @if (fieldErrors()['name']) {
+                        <p class="help is-danger">{{ fieldErrors()['name'] }}</p>
+                    }
+                </div>
+                <div class="field">
+                    <label class="label required" for="friendlyUrl">Url</label>
+                    <input
+                        class="input"
+                        id="friendlyUrl"
+                        name="friendlyUrl"
+                        [(ngModel)]="product.friendlyUrl"
+                        required
+                        placeholder="Url use to display Product on browser, Ex: lithium-battery-32kw"
+                    />
+                    @if (fieldErrors()['friendlyUrl']) {
+                        <p class="help is-danger">{{ fieldErrors()['friendlyUrl'] }}</p>
+                    }
+                </div>
+                <div class="field">
+                    <label class="label required" for="productImage">Product Image</label>
+                    <input class="input" id="productImage" name="productImage" [(ngModel)]="product.productImage" required />
+                    @if (fieldErrors()['productImage']) {
+                        <p class="help is-danger">{{ fieldErrors()['productImage'] }}</p>
+                    }
+                    @if (product.productImage) {
+                        <img class="image-preview" [src]="product.productImage" alt="" />
+                    }
+                </div>
+                <div class="field">
+                    <label class="label" for="shortDescription">Short Description</label>
+                    <textarea class="textarea" id="shortDescription" name="shortDescription" rows="3" [(ngModel)]="product.shortDescription"></textarea>
+                </div>
+                <div class="columns">
+                    <div class="column field">
+                        <label class="label required" for="price">Price</label>
+                        <input class="input" id="price" name="price" type="number" step="0.01" min="0" [(ngModel)]="product.price" required />
+                        @if (fieldErrors()['price']) {
+                            <p class="help is-danger">{{ fieldErrors()['price'] }}</p>
+                        }
+                    </div>
+                    <div class="column field">
+                        <label class="label" for="priceDiscounted">Price Discounted</label>
+                        <input
+                            class="input"
+                            id="priceDiscounted"
+                            name="priceDiscounted"
+                            type="number"
+                            step="0.01"
+                            min="0"
+                            [(ngModel)]="product.priceDiscounted"
+                        />
+                        @if (fieldErrors()['priceDiscounted']) {
+                            <p class="help is-danger">{{ fieldErrors()['priceDiscounted'] }}</p>
+                        }
+                    </div>
+                    <div class="column field">
+                        <label class="label" for="pricePartner">Price Partner</label>
+                        <input class="input" id="pricePartner" name="pricePartner" type="number" step="0.01" min="0" [(ngModel)]="product.pricePartner" />
+                        @if (fieldErrors()['pricePartner']) {
+                            <p class="help is-danger">{{ fieldErrors()['pricePartner'] }}</p>
+                        }
+                    </div>
+                </div>
+                <app-tag-picker [tags]="tags()" [(selected)]="product.tagIds" [error]="fieldErrors()['selectedTagIds']" />
+                <div class="field">
+                    <label class="label">Size</label>
+                    <div class="control">
+                        @for (size of sizes; track size) {
+                            <label class="radio"><input type="radio" name="productSize" [value]="size" [(ngModel)]="product.productSize" /> {{ size }}</label>
+                        }
+                    </div>
+                    <p class="help">Product size affects shipping fee</p>
+                    <p class="help">Default ship = 14, order contains product with large size +6$</p>
+                    <p class="help">Small and Medium still use default 14$ ship fee</p>
+                </div>
+                <div class="field">
+                    <label class="label">Publish</label>
+                    <label class="radio"><input type="radio" name="publish" [value]="false" [(ngModel)]="product.publish" /> No</label>
+                    <label class="radio"><input type="radio" name="publish" [value]="true" [(ngModel)]="product.publish" /> Yes</label>
+                </div>
+            </div>
+        </div>
+        <app-markdown-editor name="description" [(ngModel)]="product.description" />
+        <div class="buttons is-right mt-5">
+            <button type="button" class="button is-warning" (click)="cancel()">Cancel</button>
+            <button type="submit" class="button is-success" [disabled]="form.invalid || saving()">Submit</button>
+        </div>
+    </form>
+}

@@ -1,0 +1,10 @@
+<app-navbar />
+<main class="main">
+    <router-outlet />
+    @if (loading()) {
+        <div id="overlay">
+            <div class="spinner"></div>
+        </div>
+    }
+</main>
+<app-footer />

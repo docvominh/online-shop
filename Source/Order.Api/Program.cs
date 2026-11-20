@@ -6,6 +6,7 @@ using Order.Api.Features.Products;
 using Order.Api.Saga;
 
 using Shared.Messaging;
+using Shared.Web;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -24,6 +25,9 @@ builder.Services.AddMessaging<OrderDbContext>(
     }
 );
 
+// Browser origins allowed to call the Api directly, e.g. the Store's dev server (Cors:AllowedOrigins).
+builder.Services.AddConfiguredCors(builder.Configuration);
+
 builder.Services.AddScoped<IOrderService, OrderService>();
 builder.Services.AddControllers();
 builder.Services.AddProblemDetails();
@@ -37,6 +41,7 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+app.UseCors();
 app.MapControllers();
 
 app.Run();
