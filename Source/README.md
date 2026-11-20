@@ -91,10 +91,12 @@ ASP.NET Core Identity with email + password, under `/api/auth`: `login`, `refres
   `/.well-known/jwks.json`; only Identity.Api holds the private key, so no other service can create tokens.
 - **Signing key**: `Jwt:SigningKey` (RSA private key, PEM) from user secrets or Key Vault. Development may leave it out:
   a key is created once in your local app data (`~/Library/Application Support/online-shop/` on macOS) and reused.
-- **Emails** (confirm email, reset password) go through Azure Communication Services when
-  `ConnectionStrings:AzureCommunicationService` and `Email:SenderAddress` are set. Locally they are written to
-  Identity.Api's console instead, with the link to open. `Email:ClientUrl` is the store origin used in the links.
-- Register and forgot-password are limited to 5 calls per client IP every 15 minutes.
+- **Register** needs no email confirmation: a new user can sign in right away (`RequireConfirmedAccount` is off).
+  Confirming is optional; forgot-password only works for confirmed emails.
+- **Emails** (confirm email, reset password) are never sent, only logged by Identity.Api: `Email '<subject>' sent to
+  <address>` at Information, and the body with its link at Debug. `Email:ClientUrl` is the store origin used in the links.
+- Forgot-password is limited to 5 calls per client IP every 15 minutes. Register is not limited, so automation tests can
+  create many users.
 
 ## Try a checkout
 

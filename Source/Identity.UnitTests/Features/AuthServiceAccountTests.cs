@@ -34,6 +34,20 @@ public sealed class AuthServiceAccountTests
     }
 
     [TestMethod]
+    public async Task Register_ThenLogin_ShouldSucceed_WithoutConfirmingEmail()
+    {
+        // Arrange
+        using TestHost host = new ();
+        await host.Auth.RegisterAsync(new RegisterRequest { Email = "new@shop.test", FirstName = "Ann", Password = TestHost.Password }, CancellationToken.None);
+
+        // Act
+        var session = await host.Auth.LoginAsync(new LoginRequest("new@shop.test", TestHost.Password), CancellationToken.None);
+
+        // Assert
+        session.Response.AccessToken.ShouldNotBeNullOrEmpty();
+    }
+
+    [TestMethod]
     public async Task ConfirmEmail_WithTheEmailedCode_ShouldLetTheUserSignIn()
     {
         // Arrange

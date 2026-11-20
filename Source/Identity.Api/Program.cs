@@ -1,6 +1,5 @@
 using System.Threading.RateLimiting;
 
-using Azure.Communication.Email;
 
 using Identity.Api;
 using Identity.Api.Email;
@@ -44,15 +43,7 @@ builder.Services.AddRateLimiter(options =>
     }
 );
 
-if (builder.Configuration.GetConnectionString("AzureCommunicationService") is { Length: > 0 } emailConnection)
-{
-    builder.Services.AddSingleton(new EmailClient(emailConnection));
-    builder.Services.AddSingleton<IEmailSender, AzureEmailSender>();
-}
-else
-{
-    builder.Services.AddSingleton<IEmailSender, LogEmailSender>();
-}
+builder.Services.AddSingleton<IEmailSender, LogEmailSender>();
 
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<ITokenService, TokenService>();

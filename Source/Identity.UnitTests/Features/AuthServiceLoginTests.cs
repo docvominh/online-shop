@@ -47,17 +47,17 @@ public sealed class AuthServiceLoginTests
     }
 
     [TestMethod]
-    public async Task Login_ShouldFail_WhenEmailIsNotConfirmed()
+    public async Task Login_ShouldSucceed_WhenEmailIsNotConfirmed()
     {
         // Arrange
         using TestHost host = new ();
         await host.AddUserAsync(confirmed: false);
 
         // Act
-        var login = () => host.Auth.LoginAsync(new LoginRequest("jo@shop.test", TestHost.Password), CancellationToken.None);
+        var session = await host.Auth.LoginAsync(new LoginRequest("jo@shop.test", TestHost.Password), CancellationToken.None);
 
         // Assert
-        await login.ShouldThrowAsync<AuthenticationFailedException>();
+        session.Response.AccessToken.ShouldNotBeNullOrEmpty();
     }
 
     [TestMethod]

@@ -45,7 +45,7 @@ public sealed class AuthService(
     {
         var user = await users.FindByEmailAsync(request.Email);
 
-        // Also enforces lockout and RequireConfirmedAccount.
+        // Also enforces lockout.
         if (user is null || !(await signIn.CheckPasswordSignInAsync(user, request.Password, lockoutOnFailure: true)).Succeeded)
         {
             throw new AuthenticationFailedException();

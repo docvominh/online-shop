@@ -12,7 +12,7 @@ public sealed class AuthController(IAuthService auth) : ControllerBase
 {
     public const string RefreshTokenCookie = "refresh_token";
 
-    // Register and forgot-password send emails, so they are limited per client IP.
+    // Forgot-password sends an email, so it is limited per client IP. Register is not: automation tests create many users.
     public const string EmailRateLimit = "auth-email";
 
     [HttpPost("login")]
@@ -34,7 +34,6 @@ public sealed class AuthController(IAuthService auth) : ControllerBase
     }
 
     [HttpPost("register")]
-    [EnableRateLimiting(EmailRateLimit)]
     public async Task<IActionResult> Register(RegisterRequest request, CancellationToken cancellationToken)
     {
         await auth.RegisterAsync(request, cancellationToken);

@@ -4,8 +4,8 @@
             <div class="column is-half">
                 <div class="box">
                     @if (registered()) {
-                        <h1 class="title">Register confirmation</h1>
-                        <p>Please check your email to confirm your account.</p>
+                        <h1 class="title">Account created</h1>
+                        <p>Your account is ready. <a routerLink="/login" [queryParams]="{ returnUrl: returnUrl }">Sign in</a> to continue.</p>
                     } @else {
                         <h1 class="title">Create a new account</h1>
                         <form #form="ngForm" (ngSubmit)="submit()">
