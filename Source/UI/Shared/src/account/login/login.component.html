@@ -1,0 +1,56 @@
+<section class="section">
+    <div class="container">
+        <div class="columns is-centered">
+            <div class="column is-one-third">
+                <div class="box">
+                    <h1 class="title">Welcome back</h1>
+                    <p class="subtitle">Sign in to continue to your account.</p>
+                    <form #form="ngForm" (ngSubmit)="submit()">
+                        <div class="field">
+                            <label class="label" for="email">Email</label>
+                            <div class="control">
+                                <input class="input" id="email" name="email" type="email" [(ngModel)]="email" required email autocomplete="email" />
+                            </div>
+                        </div>
+                        <div class="field">
+                            <label class="label" for="password">Password</label>
+                            <div class="control">
+                                <input
+                                    class="input"
+                                    id="password"
+                                    name="password"
+                                    type="password"
+                                    [(ngModel)]="password"
+                                    required
+                                    autocomplete="current-password"
+                                />
+                            </div>
+                        </div>
+                        @if (error()) {
+                            <p role="alert" class="help is-danger">{{ error() }}</p>
+                        }
+                        <div class="field">
+                            <div class="control">
+                                <button type="submit" class="button is-primary is-fullwidth" [disabled]="form.invalid || busy()">
+                                    {{ busy() ? 'Please wait...' : 'Sign in' }}
+                                </button>
+                            </div>
+                        </div>
+                    </form>
+                    <p class="mt-2">
+                        @if (isExternal(links.forgotPasswordUrl)) {
+                            <a [href]="links.forgotPasswordUrl">Forgot your password?</a>
+                        } @else {
+                            <a [routerLink]="links.forgotPasswordUrl">Forgot your password?</a>
+                        }
+                    </p>
+                    @if (links.registerUrl) {
+                        <p class="mt-2">
+                            <a [routerLink]="links.registerUrl" [queryParams]="{ returnUrl: returnUrl }">Register as a new user</a>
+                        </p>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</section>

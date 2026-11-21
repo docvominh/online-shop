@@ -1,5 +1,0 @@
-allowBuilds:
-    esbuild: false
-    lmdb: false
-    msgpackr-extract: false
-    nice-napi: false

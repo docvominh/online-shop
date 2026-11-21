@@ -1,0 +1,10 @@
+// Dev server proxy: sends each /api path to the service that owns it, until the API gateway exists. The browser only
+// sees https://localhost:4201, so Identity.Api's refresh cookie (Secure, SameSite=Strict, Path=/api/auth) just works.
+const identity = 'http://localhost:5180';
+const product = 'http://localhost:5065';
+
+export default {
+    '/api/auth': { target: identity },
+    '/api/manager/products': { target: product },
+    '/api/manager/tags': { target: product },
+};

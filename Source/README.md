@@ -13,7 +13,7 @@ Checkout runs as a saga across Order, Inventory and Payment, connected by Rabbit
 Shared projects: `Shared.Contracts` (saga messages), `Shared.Messaging` (broker + transactional outbox setup), `Shared.Database` (DbUp runner),
 `Shared.Web` (HTTP setup such as CORS), tested in `Shared.UnitTests`.
 
-The Angular web store is in [Store/](Store/README.md).
+The Angular front ends are in [UI/](UI/README.md): the customer Store, the Admin app and their Shared package (a pnpm workspace).
 
 ## Run locally
 

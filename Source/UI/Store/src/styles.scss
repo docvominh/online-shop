@@ -1,0 +1,13 @@
+@import '@shop/shared/styles/theme.scss';
+
+// Quantity inputs have their own −/+ buttons, so hide the browser's number spinner.
+.quantity input[type='number'] {
+    appearance: textfield;
+    -moz-appearance: textfield;
+
+    &::-webkit-outer-spin-button,
+    &::-webkit-inner-spin-button {
+        -webkit-appearance: none;
+        margin: 0;
+    }
+}

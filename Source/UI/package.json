@@ -1,0 +1,29 @@
+{
+    "name": "online-shop-ui",
+    "private": true,
+    "scripts": {
+        "start:store": "pnpm --filter store start",
+        "start:admin": "pnpm --filter admin start",
+        "build": "pnpm -r build",
+        "test": "pnpm -r test",
+        "lint": "oxlint",
+        "format": "prettier --write .",
+        "format:check": "prettier --check .",
+        "cert": "mkdir -p .cert && dotnet dev-certs https --export-path .cert/localhost.pem --format Pem --no-password"
+    },
+    "devDependencies": {
+        "@angular-devkit/build-angular": "^18.2.20",
+        "@angular/cli": "^18.2.20",
+        "@angular/compiler-cli": "^18.2.0",
+        "@types/jasmine": "~5.1.0",
+        "jasmine-core": "~5.2.0",
+        "karma": "~6.4.0",
+        "karma-chrome-launcher": "~3.2.0",
+        "karma-coverage": "~2.2.0",
+        "karma-jasmine": "~5.1.0",
+        "karma-jasmine-html-reporter": "~2.1.0",
+        "oxlint": "^1.78.0",
+        "prettier": "^3.9.6",
+        "typescript": "~5.5.2"
+    }
+}

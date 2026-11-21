@@ -1,0 +1,97 @@
+// Shared look of the shop apps: Bulma, Font Awesome and the brand overrides. Each app imports this first.
+// No .css extension: Sass then inlines these from Shared's own dependencies instead of leaving a CSS @import that the
+// app would have to resolve.
+@import 'bulma/css/bulma.min';
+@import '@fortawesome/fontawesome-free/css/fontawesome.min';
+@import '@fortawesome/fontawesome-free/css/solid.min';
+
+:root {
+    --bulma-link-text: black;
+}
+
+// Bulma overrides. Global variables (colors, --bulma-radius, --bulma-column-gap) go on :root, but
+// component variables are declared on the component itself (e.g. .card), so they must be overridden
+// on that selector; this file loads after Bulma, so the same specificity wins.
+.card {
+    --bulma-card-content-padding: 1rem;
+}
+
+// Primary buttons use the brand red. Bulma builds the button colour from HSL variables, and its
+// [disabled] rule falls back to --bulma-primary (teal), so each state is set explicitly.
+$brand: #e10a1e;
+$brand-dark: #c00819;
+
+.button.is-primary {
+    background-color: $brand;
+    border-color: $brand;
+    color: #fff;
+    font-weight: 600;
+
+    &:hover,
+    &:focus-visible {
+        background-color: $brand-dark;
+        border-color: $brand-dark;
+        color: #fff;
+    }
+
+    &[disabled] {
+        background-color: $brand;
+        border-color: $brand;
+    }
+}
+
+.fa,
+.fa-brands,
+.fa-classic,
+.fa-regular,
+.fa-solid,
+.fab,
+.far,
+.fas {
+    --fa-style: 400;
+}
+
+// Mandatory form fields: <label class="label required">.
+.label.required::after {
+    content: ' *';
+    color: var(--bulma-danger);
+}
+
+:focus-visible {
+    outline: 3px solid #4cb7c7;
+    outline-offset: 3px;
+}
+
+// Loading overlay shown by each app while LoadingService.loading() is true: <div id="overlay"><div class="spinner"></div></div>.
+#overlay {
+    background: #ffffff;
+    color: #666666;
+    opacity: 0.8;
+    position: fixed;
+    height: 100%;
+    width: 100%;
+    z-index: 9000;
+    top: 0;
+    left: 0;
+    text-align: center;
+    padding-top: 25%;
+}
+
+@keyframes rotate {
+    0% {
+        transform: rotate(0deg);
+    }
+    100% {
+        transform: rotate(360deg);
+    }
+}
+
+.spinner {
+    margin: 0 auto;
+    height: 64px;
+    width: 64px;
+    animation: rotate 0.8s infinite linear;
+    border: 5px solid firebrick;
+    border-right-color: transparent;
+    border-radius: 50%;
+}

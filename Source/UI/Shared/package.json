@@ -1,0 +1,39 @@
+{
+    "name": "@shop/shared",
+    "version": "0.0.0",
+    "private": true,
+    "description": "Code the Store and Admin apps share: sign-in and session, HTTP setup, page titles, login page, theme.",
+    "exports": {
+        ".": "./src/index.ts",
+        "./styles/theme.scss": "./src/styles/theme.scss"
+    },
+    "scripts": {
+        "test": "ng test --watch=false --browsers=ChromeHeadless",
+        "test:watch": "ng test"
+    },
+    "peerDependencies": {
+        "@angular/common": "catalog:",
+        "@angular/core": "catalog:",
+        "@angular/forms": "catalog:",
+        "@angular/platform-browser": "catalog:",
+        "@angular/router": "catalog:",
+        "rxjs": "catalog:"
+    },
+    "dependencies": {
+        "@fortawesome/fontawesome-free": "^7.3.1",
+        "bulma": "^1.0.4"
+    },
+    "devDependencies": {
+        "@angular/animations": "catalog:",
+        "@angular/common": "catalog:",
+        "@angular/compiler": "catalog:",
+        "@angular/core": "catalog:",
+        "@angular/forms": "catalog:",
+        "@angular/platform-browser": "catalog:",
+        "@angular/platform-browser-dynamic": "catalog:",
+        "@angular/router": "catalog:",
+        "rxjs": "catalog:",
+        "tslib": "catalog:",
+        "zone.js": "catalog:"
+    }
+}

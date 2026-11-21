@@ -1,0 +1,26 @@
+# Store (customer app), Admin (admin app) and Shared (@shop/shared, the code both apps use). Shared is a source package:
+# the apps compile its .ts files themselves, so there is no build step for it.
+packages:
+    - Store
+    - Admin
+    - Shared
+
+# One version of each shared dependency for every package ("catalog:" in package.json), so Angular is installed once.
+catalog:
+    '@angular/animations': ^18.2.0
+    '@angular/common': ^18.2.0
+    '@angular/compiler': ^18.2.0
+    '@angular/core': ^18.2.0
+    '@angular/forms': ^18.2.0
+    '@angular/platform-browser': ^18.2.0
+    '@angular/platform-browser-dynamic': ^18.2.0
+    '@angular/router': ^18.2.0
+    rxjs: ~7.8.0
+    tslib: ^2.3.0
+    zone.js: ~0.14.10
+
+allowBuilds:
+    esbuild: false
+    lmdb: false
+    msgpackr-extract: false
+    nice-napi: false

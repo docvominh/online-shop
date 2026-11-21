@@ -1,0 +1,27 @@
+{
+    "name": "admin",
+    "version": "0.0.0",
+    "private": true,
+    "scripts": {
+        "start": "node --disable-warning=UnsupportedWarning ../node_modules/@angular/cli/bin/ng.js serve",
+        "build": "ng build",
+        "watch": "ng build --watch --configuration development",
+        "test": "ng test --watch=false --browsers=ChromeHeadless",
+        "test:watch": "ng test"
+    },
+    "dependencies": {
+        "@angular/animations": "catalog:",
+        "@angular/common": "catalog:",
+        "@angular/compiler": "catalog:",
+        "@angular/core": "catalog:",
+        "@angular/forms": "catalog:",
+        "@angular/platform-browser": "catalog:",
+        "@angular/platform-browser-dynamic": "catalog:",
+        "@angular/router": "catalog:",
+        "rxjs": "catalog:",
+        "tslib": "catalog:",
+        "zone.js": "catalog:",
+        "@shop/shared": "workspace:*",
+        "@toast-ui/editor": "^3.2.2"
+    }
+}
