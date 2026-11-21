@@ -33,6 +33,8 @@ scripts/shop migrate -Seed   # every *.Database project; -Seed adds admin@shop.t
 scripts/shop up              # builds, then starts every *.Api in the background (launch profile "http"); logs in .shop/logs/
 scripts/shop status
 scripts/shop down            # stops what `shop up` started
+scripts/shop ui up           # ng serve for every app in UI/ (Store https://localhost:4200, Admin https://localhost:4201)
+scripts/shop ui down         # stops them with their child processes; `shop ui status` lists them
 ```
 
 `shop up` runs `dotnet run --no-build --launch-profile http --project X.Api` for each service. To debug one service in

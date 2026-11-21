@@ -19,6 +19,9 @@ pnpm start:store     # https://localhost:4200
 pnpm start:admin     # https://localhost:4201
 ```
 
+Or start both in the background with `scripts/shop ui up` (logs in `.shop/logs/Store.log` and `Admin.log`) and stop them
+with `scripts/shop ui down`.
+
 Each app's `proxy.conf.mjs` sends its `/api` paths to the service that owns them until the API gateway exists, so the
 browser only talks to the app's own origin. Locally both apps share one sign-in, because cookies ignore the port.
 
