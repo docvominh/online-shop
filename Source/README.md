@@ -76,8 +76,9 @@ curl -X POST http://localhost:5180/api/auth/login -H 'Content-Type: application/
 curl -H "Authorization: Bearer <accessToken>" http://localhost:5065/api/manager/products
 ```
 
-Every create or update publishes `ProductUpdated` with the price a customer pays (`PriceDiscounted ?? Price`), and
-Order keeps its own copy for checkout. The partner price never leaves the admin endpoints.
+Every create or update publishes `ProductUpdated` with what checkout needs: the price a customer pays
+(`PriceDiscounted ?? Price`), friendly URL, image, whether it is large (shipping) and whether it is published. Order keeps
+its own copy for checkout. The partner price never leaves the admin endpoints.
 
 ## Sign-in (Identity.Api)
 
@@ -100,21 +101,37 @@ ASP.NET Core Identity with email + password, under `/api/auth`: `login`, `refres
 
 ## Try a checkout
 
+In the store: add products, open the cart (`/order/cart`), fill in the shipping address and press Checkout. The order
+page (`/order/{orderId}`) waits for stock and the Stripe page, then goes straight to Stripe. Its link is how a guest
+gets back to the order.
+
 ```bash
+curl -X POST http://localhost:5269/api/orders/quote -H 'Content-Type: application/json' \
+  -d '{"items":[{"productId":"11111111-1111-1111-1111-111111111111","quantity":2}]}'
+# → lines, subtotal, gstTax, shippingFee, total; unknown or unpublished products are left out
+
+curl http://localhost:5269/api/countries   # AU, NZ, US with states and phone prefixes, for the address form
+
 curl -X POST http://localhost:5269/api/orders -H 'Content-Type: application/json' \
-  -d '{"customerEmail":"a@shop.test","items":[{"productId":"11111111-1111-1111-1111-111111111111","quantity":1}]}'
-# → 202 {"orderId":"..."}
+  -d '{"items":[{"productId":"11111111-1111-1111-1111-111111111111","quantity":1}],
+       "customer":{"firstName":"Ann","lastName":"Lee","phone":"481 815 959","email":"a@shop.test","address":"1 Main St",
+                   "location":"Avondale Heights","country":"AU","state":"VIC","postCode":"3034"}}'
+# → 202 {"orderId":"..."}; 400 with errors keyed Customer.<Field> for a bad address, or Items for unavailable products
 
 curl http://localhost:5269/api/orders/{orderId}
 # Status: Submitted → AwaitingPayment (paymentUrl set) → Paid
 #         or Rejected (out of stock: try product 2222…, which has no stock)
-#         or Cancelled (session expired / payment failed; stock released)
+#         or Cancelled (session expired / payment failed / Stripe not configured; stock released)
 
 curl http://localhost:5252/api/stock/11111111-1111-1111-1111-111111111111
 ```
 
+Pricing (`Order.Api/Domain/OrderTotals.cs`, as in custom-electrical): GST 10% on every order, rounded to the cent;
+shipping AU$14, or AU$20 when any item is large, and free when the subtotal is over AU$300. Stripe charges the total.
+
 Open `paymentUrl` and pay with test card `4242 4242 4242 4242`. The session expires after 30 minutes, the shortest
-Stripe allows; Stripe then sends `checkout.session.expired` and the reserved stock is released.
+Stripe allows; Stripe then sends `checkout.session.expired` and the reserved stock is released. Direct deposit from
+custom-electrical is not ported: an open-ended reservation doesn't fit the session expiry.
 
 ## Database changes
 

@@ -13,7 +13,7 @@ public interface IProductAdminService
     public Task<Domain.Product?> GetAsync(Guid id, CancellationToken cancellationToken);
 
     // Both throw ValidationException for an unknown tag, a FriendlyUrl already in use, or a discount above the price.
-    // Every save tells Order the product's current name and price (ProductUpdated).
+    // Every save tells Order what checkout needs to know about the product (ProductUpdated).
     public Task<Domain.Product> CreateAsync(SaveProductRequest request, string actor, CancellationToken cancellationToken);
 
     // Null when there is no such product.
@@ -80,7 +80,18 @@ public sealed class ProductAdminService(ProductDbContext db, IPublishEndpoint pu
     // The event goes to the outbox and is saved in the same transaction as the product.
     private async Task SaveAsync(Domain.Product product, CancellationToken cancellationToken)
     {
-        await publishEndpoint.Publish(new ProductUpdated(product.Id, product.Name, product.UnitPrice), cancellationToken);
+        await publishEndpoint.Publish(
+            new ProductUpdated(
+                product.Id,
+                product.Name,
+                product.UnitPrice,
+                product.FriendlyUrl,
+                product.ProductImage,
+                product.ProductSize == Domain.ProductSize.Large,
+                product.Published
+            ),
+            cancellationToken
+        );
         await db.SaveChangesAsync(cancellationToken);
     }
 }

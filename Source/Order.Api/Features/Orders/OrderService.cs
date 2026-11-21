@@ -10,7 +10,10 @@ namespace Order.Api.Features.Orders;
 
 public interface IOrderService
 {
-    // Saves the order and starts the checkout saga. Throws UnavailableProductsException for unknown products.
+    // Prices the cart; unknown and unpublished products are left out.
+    public Task<CartQuote> QuoteAsync(IReadOnlyList<CartItem> items, CancellationToken cancellationToken);
+
+    // Saves the order and starts the checkout saga. Throws UnavailableProductsException for unknown or unpublished products.
     public Task<Guid> CheckoutAsync(CheckoutRequest request, CancellationToken cancellationToken);
 
     // Null when there is no such order.
@@ -19,25 +22,24 @@ public interface IOrderService
 
 public sealed class OrderService(OrderDbContext db, IPublishEndpoint publishEndpoint) : IOrderService
 {
+    public async Task<CartQuote> QuoteAsync(IReadOnlyList<CartItem> items, CancellationToken cancellationToken)
+    {
+        var lines = await PriceAsync(items, cancellationToken);
+        var totals = OrderTotals.Calculate(lines.Select(line => line.Priced).ToList());
+
+        return new CartQuote(lines.Select(CartLine.From).ToList(), totals.Subtotal, totals.GstTax, totals.ShippingFee, totals.Total);
+    }
+
     public async Task<Guid> CheckoutAsync(CheckoutRequest request, CancellationToken cancellationToken)
     {
-        // A product added to the cart twice becomes one line.
-        var quantities = request.Items
-            .GroupBy(item => item.ProductId)
-            .ToDictionary(group => group.Key, group => group.Sum(item => item.Quantity));
+        var lines = await PriceAsync(request.Items, cancellationToken);
 
-        var products = await db.Products.Where(product => quantities.Keys.Contains(product.Id)).ToListAsync(cancellationToken);
-
-        if (products.Count != quantities.Count)
+        if (lines.Count != request.Items.Select(item => item.ProductId).Distinct().Count())
         {
             throw new UnavailableProductsException();
         }
 
-        var order = new Domain.Order(
-            Guid.NewGuid(),
-            request.CustomerEmail.Trim(),
-            products.Select(product => new OrderLine(product.Id, product.Name, product.UnitPrice, quantities[product.Id])).ToList()
-        );
+        var order = new Domain.Order(Guid.NewGuid(), request.Customer.ToDomain(), lines);
 
         db.Orders.Add(order);
 
@@ -61,16 +63,37 @@ public sealed class OrderService(OrderDbContext db, IPublishEndpoint publishEndp
             return null;
         }
 
-        // The saga row appears a moment after checkout, once RabbitMQ delivers OrderSubmitted.
+        // The saga row appears a moment after checkout, once the broker delivers OrderSubmitted.
         var state = await db.OrderStates.AsNoTracking().FirstOrDefaultAsync(s => s.CorrelationId == orderId, cancellationToken);
+        var customer = order.Customer;
 
         return new OrderResponse(
             order.Id,
             state?.CurrentState ?? "Submitted",
             state?.PaymentUrl,
             state?.FailureReason,
-            order.Total,
-            order.Lines.Select(l => new OrderLineResponse(l.ProductId, l.Name, l.UnitPrice, l.Quantity)).ToList()
+            order.CreatedOn,
+            new OrderCustomer(customer.FullName, customer.FullPhone, customer.Email, customer.Formatted),
+            order.Lines.Select(CartLine.From).ToList(),
+            order.Subtotal,
+            order.GstTax,
+            order.ShippingFee,
+            order.Total
         );
+    }
+
+    // One line per published product at its current price, in cart order; a product added twice becomes one line.
+    private async Task<List<OrderLine>> PriceAsync(IReadOnlyList<CartItem> items, CancellationToken cancellationToken)
+    {
+        var ids = items.Select(item => item.ProductId).Distinct().ToList();
+
+        var products = await db.Products
+            .Where(product => ids.Contains(product.Id) && product.Published)
+            .ToDictionaryAsync(product => product.Id, cancellationToken);
+
+        return ids
+            .Where(products.ContainsKey)
+            .Select(id => new OrderLine(products[id], items.Where(item => item.ProductId == id).Sum(item => item.Quantity)))
+            .ToList();
     }
 }

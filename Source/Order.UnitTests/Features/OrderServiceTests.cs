@@ -5,13 +5,14 @@ using Microsoft.EntityFrameworkCore;
 using Moq;
 
 using Order.Api;
-using Order.Api.Domain;
 using Order.Api.Features.Orders;
 using Order.Api.Saga;
 
 using Shared.Contracts;
 
 using Shouldly;
+
+using static Order.UnitTests.TestData;
 
 namespace Order.UnitTests.Features;
 
@@ -20,23 +21,56 @@ public sealed class OrderServiceTests
 {
     private static readonly Guid Cable = Guid.NewGuid();
     private static readonly Guid Switch = Guid.NewGuid();
-    private readonly OrderDbContext db = TestDb.Create();
+    private static readonly Guid Retired = Guid.NewGuid();
+    private readonly OrderDbContext db = NewDb();
     private readonly Mock<IPublishEndpoint> publishEndpoint = new ();
     private OrderService sut = null!;
 
     [TestInitialize]
     public async Task SetUpAsync()
     {
-        db.Products.AddRange(new Product(Cable, "Cable", 25m), new Product(Switch, "Switch", 12.5m));
+        db.Products.AddRange(NewProduct(Cable, "Cable", 25m), NewProduct(Switch, "Switch", 12.5m), NewProduct(Retired, "Old", 5m, published: false));
         await db.SaveChangesAsync();
         sut = new OrderService(db, publishEndpoint.Object);
     }
 
     [TestMethod]
-    public async Task CheckoutAsync_ShouldSaveOrderWithCurrentPrices_AndStartSaga()
+    public async Task QuoteAsync_ShouldPriceCartInCartOrder_WithGstAndShipping()
     {
         // Arrange
-        var request = new CheckoutRequest(" a@shop.test ", [new CartItem(Cable, 1), new CartItem(Switch, 2), new CartItem(Cable, 1)]);
+        CartItem[] items = [new (Switch, 2), new (Cable, 1), new (Switch, 1)];
+
+        // Act
+        var quote = await sut.QuoteAsync(items, CancellationToken.None);
+
+        // Assert
+        quote.Items.Select(l => (l.ProductId, l.Quantity, l.Subtotal)).ShouldBe([(Switch, 3, 37.5m), (Cable, 1, 25m)]);
+        quote.Items[1].FriendlyUrl.ShouldBe("cable");
+        quote.Subtotal.ShouldBe(62.5m);
+        quote.GstTax.ShouldBe(6.25m);
+        quote.ShippingFee.ShouldBe(14m);
+        quote.Total.ShouldBe(82.75m);
+    }
+
+    [TestMethod]
+    public async Task QuoteAsync_ShouldLeaveOut_UnknownAndUnpublishedProducts()
+    {
+        // Arrange
+        CartItem[] items = [new (Cable, 1), new (Guid.NewGuid(), 1), new (Retired, 1)];
+
+        // Act
+        var quote = await sut.QuoteAsync(items, CancellationToken.None);
+
+        // Assert
+        quote.Items.ShouldHaveSingleItem().ProductId.ShouldBe(Cable);
+        quote.Subtotal.ShouldBe(25m);
+    }
+
+    [TestMethod]
+    public async Task CheckoutAsync_ShouldSaveOrderWithCurrentPrices_AndStartSagaForFullTotal()
+    {
+        // Arrange
+        var request = new CheckoutRequest([new CartItem(Cable, 1), new CartItem(Switch, 2), new CartItem(Cable, 1)], Address(email: " a@shop.test "));
 
         // Act
         var orderId = await sut.CheckoutAsync(request, CancellationToken.None);
@@ -44,11 +78,12 @@ public sealed class OrderServiceTests
         // Assert
         var order = await db.Orders.SingleAsync(o => o.Id == orderId);
         order.CustomerEmail.ShouldBe("a@shop.test");
-        order.Total.ShouldBe(75m);
+        order.Customer.State.ShouldBe("VIC");
+        order.Total.ShouldBe(96.5m); // 75 + 7.50 GST + 14 shipping
         order.Lines.Select(l => (l.ProductId, l.Quantity)).ShouldBe([(Cable, 2), (Switch, 2)], ignoreOrder: true);
         publishEndpoint.Verify(
             p => p.Publish(
-                It.Is<OrderSubmitted>(m => m.OrderId == orderId && m.Total == 75m && m.Lines.Count == 2),
+                It.Is<OrderSubmitted>(m => m.OrderId == orderId && m.CustomerEmail == "a@shop.test" && m.Total == 96.5m && m.Lines.Count == 2),
                 It.IsAny<CancellationToken>()
             ),
             Times.Once
@@ -56,10 +91,11 @@ public sealed class OrderServiceTests
     }
 
     [TestMethod]
-    public async Task CheckoutAsync_ShouldReject_UnknownProduct_WithoutSavingOrPublishing()
+    [DynamicData(nameof(UnavailableProducts))]
+    public async Task CheckoutAsync_ShouldReject_UnavailableProduct_WithoutSavingOrPublishing(Guid unavailable)
     {
         // Arrange
-        var request = new CheckoutRequest("a@shop.test", [new CartItem(Cable, 1), new CartItem(Guid.NewGuid(), 1)]);
+        var request = new CheckoutRequest([new CartItem(Cable, 1), new CartItem(unavailable, 1)], Address());
 
         // Act
         var checkout = () => sut.CheckoutAsync(request, CancellationToken.None);
@@ -70,14 +106,16 @@ public sealed class OrderServiceTests
         publishEndpoint.VerifyNoOtherCalls();
     }
 
+    public static IEnumerable<object[]> UnavailableProducts => [[Guid.NewGuid()], [Retired]];
+
     [TestMethod]
-    public async Task GetAsync_ShouldReturnSagaStatusAndPaymentUrl()
+    public async Task GetAsync_ShouldReturnSagaStatus_CustomerAndLines()
     {
         // Arrange
-        var orderId = await sut.CheckoutAsync(new CheckoutRequest("a@shop.test", [new CartItem(Cable, 1)]), CancellationToken.None);
+        var orderId = await sut.CheckoutAsync(new CheckoutRequest([new CartItem(Cable, 1)], Address()), CancellationToken.None);
         db.OrderStates.Add(new OrderState
             {
-                CorrelationId = orderId, CurrentState = "AwaitingPayment", CustomerEmail = "a@shop.test", Total = 25m, PaymentUrl = "https://pay"
+                CorrelationId = orderId, CurrentState = "AwaitingPayment", CustomerEmail = "a@shop.test", Total = 41.5m, PaymentUrl = "https://pay"
             }
         );
         await db.SaveChangesAsync();
@@ -89,14 +127,16 @@ public sealed class OrderServiceTests
         order.ShouldNotBeNull();
         order.Status.ShouldBe("AwaitingPayment");
         order.PaymentUrl.ShouldBe("https://pay");
-        order.Lines.Single().ShouldBe(new OrderLineResponse(Cable, "Cable", 25m, 1));
+        order.Customer.ShouldBe(new OrderCustomer("Ann Lee", "+61 481 815 959", "a@shop.test", "1 Main St, Avondale Heights, VIC 3034, Australia"));
+        order.Items.Single().ShouldBe(new CartLine(Cable, "cable", "Cable", $"https://img/{Cable}.png", false, 25m, 1, 25m));
+        (order.Subtotal, order.GstTax, order.ShippingFee, order.Total).ShouldBe((25m, 2.5m, 14m, 41.5m));
     }
 
     [TestMethod]
     public async Task GetAsync_ShouldReportSubmitted_BeforeSagaStarts()
     {
         // Arrange
-        var orderId = await sut.CheckoutAsync(new CheckoutRequest("a@shop.test", [new CartItem(Cable, 1)]), CancellationToken.None);
+        var orderId = await sut.CheckoutAsync(new CheckoutRequest([new CartItem(Cable, 1)], Address()), CancellationToken.None);
 
         // Act
         var order = await sut.GetAsync(orderId, CancellationToken.None);
@@ -119,10 +159,4 @@ public sealed class OrderServiceTests
         // Assert
         order.ShouldBeNull();
     }
-}
-
-internal static class TestDb
-{
-    public static OrderDbContext Create() =>
-        new (new DbContextOptionsBuilder<OrderDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
 }

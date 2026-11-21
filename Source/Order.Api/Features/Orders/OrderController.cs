@@ -7,6 +7,11 @@ namespace Order.Api.Features.Orders;
 [Produces("application/json")]
 public class OrderController(IOrderService orderService) : ControllerBase
 {
+    // Prices the cart for the cart page; nothing is saved.
+    [HttpPost("quote")]
+    public Task<CartQuote> Quote(QuoteRequest request, CancellationToken cancellationToken) =>
+        orderService.QuoteAsync(request.Items, cancellationToken);
+
     // Accepted, not Created: the order is saved, but stock and payment are settled afterwards by the saga.
     [HttpPost]
     [ProducesResponseType<CheckoutResponse>(StatusCodes.Status202Accepted)]

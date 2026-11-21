@@ -1,0 +1,24 @@
+<div class="columns is-mobile order-header is-hidden-mobile">
+    <span class="column is-6"></span>
+    <span class="column is-2">Price</span>
+    <span class="column is-2">Quantity</span>
+    <span class="column is-2">Subtotal</span>
+</div>
+@for (line of items(); track line.productId) {
+    <div class="columns is-mobile is-multiline is-vcentered order-row">
+        <div class="column is-6-tablet is-12-mobile is-flex is-align-items-center">
+            <a [routerLink]="['/product', line.friendlyUrl]" target="_blank" class="mr-3">
+                <img class="thumbnail" [src]="line.productImage" [alt]="line.name" />
+            </a>
+            <span>
+                @if (line.largeItem) {
+                    <span class="tag is-danger is-light mr-1">Large size</span>
+                }
+                {{ line.name }}
+            </span>
+        </div>
+        <div class="column is-2-tablet is-4-mobile">{{ line.unitPrice | price }}</div>
+        <div class="column is-2-tablet is-4-mobile">{{ line.quantity }}</div>
+        <div class="column is-2-tablet is-4-mobile">{{ line.subtotal | price }}</div>
+    </div>
+}

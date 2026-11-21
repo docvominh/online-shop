@@ -1,0 +1,115 @@
+<div class="container is-max-widescreen p-3">
+    @if (error()) {
+        <div class="notification is-danger" role="alert">{{ error() }}</div>
+    }
+    @if (notice()) {
+        <div class="notification is-warning" role="status">{{ notice() }}</div>
+    }
+
+    @if (quote(); as quote) {
+        @if (quote.items.length === 0) {
+            <p class="title is-4 mt-4">Your Cart is empty</p>
+            <a class="button" routerLink="/">Continue shopping</a>
+        } @else {
+            <h3 class="subtitle is-4 mt-3">Shopping Cart</h3>
+            <div class="columns">
+                <div class="column is-9-desktop">
+                    <div class="card">
+                        <div class="card-content">
+                            <div class="columns is-mobile cart-header is-hidden-mobile">
+                                <span class="column is-6"></span>
+                                <span class="column is-2">Price</span>
+                                <span class="column is-2">Quantity</span>
+                                <span class="column is-2">Subtotal</span>
+                            </div>
+                            @for (line of quote.items; track line.productId) {
+                                <div class="columns is-mobile is-multiline is-vcentered cart-row">
+                                    <div class="column is-6-tablet is-12-mobile is-flex is-align-items-center">
+                                        <a [routerLink]="['/product', line.friendlyUrl]" class="mr-3">
+                                            <img class="thumbnail" [src]="line.productImage" [alt]="line.name" />
+                                        </a>
+                                        <span>
+                                            @if (line.largeItem) {
+                                                <span class="tag is-danger is-light mr-1">Large size</span>
+                                            }
+                                            {{ line.name }}
+                                        </span>
+                                    </div>
+                                    <div class="column is-2-tablet is-3-mobile">{{ line.unitPrice | price }}</div>
+                                    <div class="column is-2-tablet is-5-mobile">
+                                        <div class="quantity">
+                                            <button
+                                                type="button"
+                                                class="button is-small"
+                                                [disabled]="line.quantity <= 1"
+                                                (click)="setQuantity(line.productId, line.quantity - 1)"
+                                                aria-label="Decrease quantity"
+                                            >
+                                                −
+                                            </button>
+                                            <input
+                                                class="input is-small"
+                                                type="number"
+                                                min="1"
+                                                [max]="maxQuantity"
+                                                [value]="line.quantity"
+                                                (change)="setQuantity(line.productId, $any($event.target).value)"
+                                                [attr.aria-label]="'Quantity of ' + line.name"
+                                            />
+                                            <button
+                                                type="button"
+                                                class="button is-small"
+                                                [disabled]="line.quantity >= maxQuantity"
+                                                (click)="setQuantity(line.productId, line.quantity + 1)"
+                                                aria-label="Increase quantity"
+                                            >
+                                                +
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <div class="column is-2-tablet is-4-mobile is-flex is-justify-content-space-between">
+                                        <span>{{ line.subtotal | price }}</span>
+                                        <button
+                                            type="button"
+                                            class="delete-button has-text-danger"
+                                            (click)="cart.remove(line.productId)"
+                                            [attr.aria-label]="'Remove ' + line.name"
+                                        >
+                                            <i class="fa-solid fa-trash-can"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                </div>
+
+                <div class="column is-3-desktop">
+                    <div class="card">
+                        <div class="card-content">
+                            <app-order-totals [totals]="quote" />
+                            <button type="submit" form="checkoutForm" class="button is-primary is-fullwidth" [disabled]="busy()">
+                                {{ busy() ? 'Please wait...' : 'Checkout' }}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <h3 class="subtitle is-4 mt-3">Shipping address</h3>
+            <div class="columns">
+                <div class="column is-8-desktop">
+                    <div class="card">
+                        <div class="card-content">
+                            <form id="checkoutForm" (ngSubmit)="checkout()">
+                                <app-address-form [address]="address" [errors]="fieldErrors()" />
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+    } @else if (!error()) {
+        <p class="mt-4">Loading...</p>
+    }
+</div>

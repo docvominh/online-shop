@@ -20,7 +20,23 @@ public class OrderDbContext(DbContextOptions<OrderDbContext> options) : DbContex
         modelBuilder.Entity<Domain.Order>(order =>
             {
                 order.Property(o => o.CustomerEmail).HasMaxLength(320);
+                order.Property(o => o.Subtotal).HasPrecision(18, 2);
+                order.Property(o => o.GstTax).HasPrecision(18, 2);
+                order.Property(o => o.ShippingFee).HasPrecision(18, 2);
                 order.Property(o => o.Total).HasPrecision(18, 2);
+                order.OwnsOne(o => o.Customer, customer =>
+                    {
+                        customer.Property(c => c.FirstName).HasMaxLength(100);
+                        customer.Property(c => c.LastName).HasMaxLength(100);
+                        customer.Property(c => c.Phone).HasMaxLength(30);
+                        customer.Property(c => c.Email).HasMaxLength(320);
+                        customer.Property(c => c.Address).HasMaxLength(200);
+                        customer.Property(c => c.Location).HasMaxLength(100);
+                        customer.Property(c => c.Country).HasMaxLength(2);
+                        customer.Property(c => c.State).HasMaxLength(10);
+                        customer.Property(c => c.PostCode).HasMaxLength(10);
+                    }
+                );
                 order.OwnsMany(o => o.Lines, line =>
                     {
                         line.ToTable("OrderLines");
@@ -28,6 +44,8 @@ public class OrderDbContext(DbContextOptions<OrderDbContext> options) : DbContex
                         line.HasKey("OrderId", nameof(OrderLine.ProductId));
                         line.Property(l => l.Name).HasMaxLength(200);
                         line.Property(l => l.UnitPrice).HasPrecision(18, 2);
+                        line.Property(l => l.FriendlyUrl).HasMaxLength(200);
+                        line.Property(l => l.ProductImage).HasMaxLength(500);
                     }
                 );
             }
@@ -38,6 +56,8 @@ public class OrderDbContext(DbContextOptions<OrderDbContext> options) : DbContex
                 product.Property(p => p.Id).ValueGeneratedNever();
                 product.Property(p => p.Name).HasMaxLength(200);
                 product.Property(p => p.UnitPrice).HasPrecision(18, 2);
+                product.Property(p => p.FriendlyUrl).HasMaxLength(200);
+                product.Property(p => p.ProductImage).HasMaxLength(500);
             }
         );
 

@@ -49,7 +49,7 @@ public sealed class ProductAdminServiceTests
         saved.PublishedOn.ShouldBe(Now);
         saved.Tags.Single().Name.ShouldBe("fuse-box");
         publishEndpoint.Verify(
-            p => p.Publish(new ProductUpdated(product.Id, "Fuse box 12 way", 80m), It.IsAny<CancellationToken>()),
+            p => p.Publish(new ProductUpdated(product.Id, "Fuse box 12 way", 80m, "fuse-box-12", "https://img/fuse.png", false, true), It.IsAny<CancellationToken>()),
             Times.Once
         );
     }
@@ -112,7 +112,7 @@ public sealed class ProductAdminServiceTests
         var saved = await db.Products.AsNoTracking().SingleAsync();
         saved.Price.ShouldBe(120m);
         saved.ModifiedBy.ShouldBe("editor");
-        publishEndpoint.Verify(p => p.Publish(new ProductUpdated(product.Id, "Fuse box 12 way", 120m), It.IsAny<CancellationToken>()), Times.Once);
+        publishEndpoint.Verify(p => p.Publish(new ProductUpdated(product.Id, "Fuse box 12 way", 120m, "fuse-box-12", "https://img/fuse.png", false, true), It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [TestMethod]

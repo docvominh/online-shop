@@ -1,0 +1,27 @@
+@let t = totals();
+<table class="table is-fullwidth summary">
+    <tbody>
+        <tr>
+            <td>Sum</td>
+            <td class="amount">{{ t.subtotal | price }}</td>
+        </tr>
+        <tr>
+            <td>GST 10%</td>
+            <td class="amount">{{ t.gstTax | price }}</td>
+        </tr>
+        <tr>
+            <td>Shipping fee</td>
+            <td class="amount">{{ t.shippingFee === 0 ? 'FREE' : (t.shippingFee | price) }}</td>
+        </tr>
+        <tr>
+            <td>Total (AU$)</td>
+            <td class="amount">{{ t.total | price }}</td>
+        </tr>
+        <tr>
+            <td colspan="2" class="is-size-7">
+                <p>** FREE shipping for orders over AU$300.</p>
+                <p>** Shipping is AU$20 instead of AU$14 when the order has a large item.</p>
+            </td>
+        </tr>
+    </tbody>
+</table>

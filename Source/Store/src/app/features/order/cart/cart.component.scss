@@ -1,0 +1,35 @@
+.cart-header {
+    border-bottom: 1px solid #eaeaea;
+    margin-bottom: 0.5rem;
+}
+
+.cart-row {
+    border-bottom: 1px solid #eaeaea;
+    color: #3d494b;
+
+    &:last-child {
+        border-bottom: none;
+    }
+}
+
+.thumbnail {
+    width: 60px;
+    height: 60px;
+    object-fit: cover;
+}
+
+.quantity {
+    display: flex;
+
+    .input {
+        width: 3.5rem;
+        text-align: center;
+        border-radius: 0;
+    }
+}
+
+.delete-button {
+    background: none;
+    border: none;
+    cursor: pointer;
+}

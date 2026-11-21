@@ -25,7 +25,7 @@ The monolith (API + Angular store, hosted on Azure, Stripe for payment) is being
   - `GET /orders/{id}` for status
   - Stripe → Payment webhook
 - **RabbitMQ (asynchronous)**: all service-to-service traffic inside the saga (commands + events). Services never call each other over HTTP during checkout, so one service being down doesn't fail the chain; messages wait in the queue.
-- **Product → Order**: every admin save publishes `ProductUpdated` (name + price the customer pays); Order keeps a local copy instead of calling Product at checkout.
+- **Product → Order**: every admin save publishes `ProductUpdated` (name, price the customer pays, URL, image, large item, published); Order keeps a local copy instead of calling Product at checkout, and prices the cart from it (`POST /orders/quote`).
 
 ## Checkout saga (orchestrated by Order service)
 Orchestration over choreography: with 3+ participants and compensation steps, a central state machine is easier to read, test and debug.

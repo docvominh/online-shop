@@ -1,0 +1,19 @@
+.order-header {
+    border-bottom: 1px solid #eaeaea;
+    margin-bottom: 0.5rem;
+}
+
+.order-row {
+    border-bottom: 1px solid #eaeaea;
+    color: #3d494b;
+
+    &:last-of-type {
+        border-bottom: none;
+    }
+}
+
+.thumbnail {
+    width: 60px;
+    height: 60px;
+    object-fit: cover;
+}

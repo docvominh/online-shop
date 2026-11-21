@@ -1,0 +1,101 @@
+<div class="container is-max-widescreen p-3">
+    @if (error()) {
+        <div class="notification is-danger" role="alert">{{ error() }}</div>
+    }
+
+    @if (order(); as order) {
+        <div class="mt-3 mb-4">
+            <h3 class="subtitle is-4 mb-2">
+                {{ order.customer.name }}, thank you for your order
+                @switch (order.status) {
+                    @case ('Paid') {
+                        <span class="tag is-success is-medium">PAID</span>
+                    }
+                    @case ('Rejected') {
+                        <span class="tag is-danger is-light is-medium">REJECTED</span>
+                    }
+                    @case ('Cancelled') {
+                        <span class="tag is-light is-medium">CANCELLED</span>
+                    }
+                    @default {
+                        <span class="tag is-warning is-light is-medium">AWAITING PAYMENT</span>
+                    }
+                }
+            </h3>
+            <p class="is-size-7 has-text-grey">Order {{ order.orderId }}. Keep this page's link to come back to your order.</p>
+        </div>
+
+        <div
+            class="notification"
+            [class.is-danger]="order.status === 'Rejected' || order.status === 'Cancelled'"
+            [class.is-success]="order.status === 'Paid'"
+            role="status"
+        >
+            @switch (order.status) {
+                @case ('Paid') {
+                    Your payment was received. We're working on your order.
+                }
+                @case ('Rejected') {
+                    We couldn't take this order: {{ order.failureReason }} You have not been charged.
+                }
+                @case ('Cancelled') {
+                    This order was cancelled: {{ order.failureReason }} You have not been charged. <a routerLink="/order/cart">Go to your cart</a> to order
+                    again.
+                }
+                @case ('Submitted') {
+                    Checking stock for your order...
+                }
+                @default {
+                    @if (returnedPaid && polling()) {
+                        Confirming your payment...
+                    } @else if (redirecting() || polling()) {
+                        Taking you to the payment page...
+                    } @else if (canPay()) {
+                        <div class="is-flex is-justify-content-space-between is-align-items-center is-flex-wrap-wrap">
+                            <span class="mr-3">Your items are reserved for 30 minutes. Pay by card to complete your order.</span>
+                            <button type="button" class="button is-primary" (click)="pay()" [disabled]="redirecting()">Pay by card</button>
+                        </div>
+                    } @else {
+                        Preparing your payment...
+                    }
+                }
+            }
+            @if (timedOut()) {
+                <p class="mt-2">This is taking longer than usual. Please refresh the page in a minute.</p>
+            }
+        </div>
+
+        <div class="columns">
+            <div class="column is-9-desktop">
+                <div class="card">
+                    <div class="card-content">
+                        <app-order-lines [items]="order.items" />
+                    </div>
+                </div>
+            </div>
+            <div class="column is-3-desktop">
+                <div class="card">
+                    <div class="card-content">
+                        <app-order-totals [totals]="order" />
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <h3 class="subtitle is-4 mb-3">Customer</h3>
+        <div class="columns">
+            <div class="column is-6-desktop">
+                <div class="card">
+                    <div class="card-content">
+                        <p>Customer: {{ order.customer.name }}</p>
+                        <p>Phone: {{ order.customer.phone }}</p>
+                        <p>Email: {{ order.customer.email }}</p>
+                        <p>Shipping address: {{ order.customer.shippingAddress }}</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    } @else if (!error()) {
+        <p class="mt-4">Loading...</p>
+    }
+</div>

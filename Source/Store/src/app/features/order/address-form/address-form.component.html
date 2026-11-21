@@ -1,0 +1,120 @@
+<div class="field is-horizontal">
+    <div class="field-label is-normal"><label class="label" for="firstName">Fullname</label></div>
+    <div class="field-body">
+        <div class="field">
+            <input id="firstName" name="firstName" class="input" [(ngModel)]="a.firstName" placeholder="First name" autocomplete="given-name" />
+            <p class="help is-danger">{{ errors()['firstName'] }}</p>
+        </div>
+        <div class="field">
+            <input
+                id="lastName"
+                name="lastName"
+                class="input"
+                [(ngModel)]="a.lastName"
+                placeholder="Last name"
+                aria-label="Last name"
+                autocomplete="family-name"
+            />
+            <p class="help is-danger">{{ errors()['lastName'] }}</p>
+        </div>
+    </div>
+</div>
+<div class="field is-horizontal">
+    <div class="field-label is-normal"><label class="label" for="phone">Phone</label></div>
+    <div class="field-body">
+        <div class="field">
+            <div class="field has-addons mb-0">
+                <p class="control">
+                    <span class="button is-static">{{ selectedCountry?.phonePrefix }}</span>
+                </p>
+                <p class="control is-expanded">
+                    <input id="phone" name="phone" class="input" type="tel" [(ngModel)]="a.phone" autocomplete="tel-national" />
+                </p>
+            </div>
+            <p class="help">Do not enter the first zero</p>
+            <p class="help is-danger">{{ errors()['phone'] }}</p>
+        </div>
+    </div>
+</div>
+<div class="field is-horizontal">
+    <div class="field-label is-normal"><label class="label" for="email">Email</label></div>
+    <div class="field-body">
+        <div class="field">
+            <p class="control has-icons-left">
+                <input id="email" name="email" class="input" type="email" [(ngModel)]="a.email" autocomplete="email" />
+                <span class="icon is-small is-left"><i class="fa-solid fa-envelope"></i></span>
+            </p>
+            <p class="help is-danger">{{ errors()['email'] }}</p>
+        </div>
+    </div>
+</div>
+<div class="field is-horizontal">
+    <div class="field-label is-normal"><label class="label" for="country">Country</label></div>
+    <div class="field-body">
+        <div class="field">
+            <div class="select">
+                <select id="country" name="country" [ngModel]="a.country" (ngModelChange)="changeCountry($event)">
+                    @for (option of countries(); track option.code) {
+                        <option [value]="option.code">{{ option.name }}</option>
+                    }
+                </select>
+            </div>
+            <p class="help is-danger">{{ errors()['country'] }}</p>
+        </div>
+    </div>
+</div>
+<div class="field is-horizontal">
+    <div class="field-label is-normal"><label class="label" for="state">State</label></div>
+    <div class="field-body">
+        <div class="field">
+            <div class="select">
+                <select id="state" name="state" [(ngModel)]="a.state">
+                    <option value="">Select</option>
+                    @for (state of selectedCountry?.states ?? []; track state.code) {
+                        <option [value]="state.code">{{ state.name }}</option>
+                    }
+                </select>
+            </div>
+            <p class="help is-danger">{{ errors()['state'] }}</p>
+        </div>
+        <div class="field">
+            <input
+                id="postCode"
+                name="postCode"
+                class="input"
+                type="text"
+                inputmode="numeric"
+                maxlength="10"
+                [(ngModel)]="a.postCode"
+                placeholder="PostCode"
+                aria-label="PostCode"
+                autocomplete="postal-code"
+            />
+            <p class="help is-danger">{{ errors()['postCode'] }}</p>
+        </div>
+    </div>
+</div>
+<div class="field is-horizontal">
+    <div class="field-label is-normal"><label class="label" for="address">Address Line</label></div>
+    <div class="field-body">
+        <div class="field">
+            <p class="control has-icons-left">
+                <input id="address" name="address" class="input" [(ngModel)]="a.address" autocomplete="street-address" />
+                <span class="icon is-small is-left"><i class="fa-solid fa-location-dot"></i></span>
+            </p>
+            <p class="help is-danger">{{ errors()['address'] }}</p>
+        </div>
+    </div>
+</div>
+<div class="field is-horizontal">
+    <div class="field-label is-normal"><label class="label" for="location">City/Suburb</label></div>
+    <div class="field-body">
+        <div class="field">
+            <p class="control has-icons-left">
+                <input id="location" name="location" class="input" [(ngModel)]="a.location" autocomplete="address-level2" />
+                <span class="icon is-small is-left"><i class="fa-solid fa-city"></i></span>
+            </p>
+            <p class="help is-danger">{{ errors()['location'] }}</p>
+        </div>
+    </div>
+</div>
