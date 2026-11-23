@@ -3,7 +3,8 @@
 # Dev commands for the online shop, on macOS, Linux and Windows (PowerShell 7).
 #   shop build            build the solution
 #   shop migrate [-Seed]  run every *.Database project (-Seed also adds the sample data)
-#   shop up               build, then start every *.Api in the background (logs in .shop/logs)
+#   shop up               build, then start every *.Api in the background (logs in .shop/logs), with launch profile
+#                         "Local" when the project has an appsettings.Local.json, otherwise "http"
 #   shop down             stop the services started by `shop up`
 #   shop status           show which of them are running
 #   shop ui up|down|status  the same for the Angular apps in UI/ (ng serve for Store and Admin)
@@ -78,8 +79,11 @@ function Stop-Services([string]$File, [string]$ProcessName) {
 function Show-Services([string]$File, [string]$ProcessName, [string]$StartCommand) {
     $services = @(Get-Services $File $ProcessName)
     if ($services.Count -eq 0) { Write-Host "Nothing started by ``$StartCommand``."; return }
-    $services | Select-Object Name, Pid, @{ n = 'State'; e = { $_.Running ? 'running' : 'stopped' } },
-        @{ n = 'Log'; e = { [IO.Path]::GetRelativePath($root, $_.Log) } } | Format-Table -AutoSize
+    # Only `shop up` records a launch profile; the UI apps have none.
+    $columns = @('Name', 'Pid') + @($services[0].PSObject.Properties['Profile'] ? 'Profile' : @()) + @(
+        @{ n = 'State'; e = { $_.Running ? 'running' : 'stopped' } },
+        @{ n = 'Log'; e = { [IO.Path]::GetRelativePath($root, $_.Log) } })
+    $services | Select-Object $columns | Format-Table -AutoSize
 }
 
 # Angular apps in UI/: every folder with an angular.json and a start script (Store, Admin; not the Shared package).
@@ -153,8 +157,10 @@ switch ($Command) {
         $services = foreach ($project in Get-Projects 'Api') {
             $name = Split-Path $project -LeafBase
             $log = Join-Path $logs "$name.log"
-            $processId = Start-Background dotnet 'run', '--no-build', '--launch-profile', 'http', '--project', $project $log
-            [pscustomobject]@{ Name = $name; Pid = $processId; Log = $log }
+            # appsettings.Local.json is git-excluded (it holds local keys), so a fresh clone falls back to "http".
+            $launchProfile = (Test-Path (Join-Path (Split-Path $project) 'appsettings.Local.json')) ? 'Local' : 'http'
+            $processId = Start-Background dotnet 'run', '--no-build', '--launch-profile', $launchProfile, '--project', $project $log
+            [pscustomobject]@{ Name = $name; Pid = $processId; Profile = $launchProfile; Log = $log }
         }
         $services | ConvertTo-Json -AsArray | Set-Content $servicesFile
 
@@ -162,7 +168,7 @@ switch ($Command) {
         $services | ForEach-Object {
             $url = Wait-Listening $_
             $failed = $failed -or -not $url
-            [pscustomobject]@{ Service = $_.Name; Url = $url ?? 'failed, see log'; Log = [IO.Path]::GetRelativePath($root, $_.Log) }
+            [pscustomobject]@{ Service = $_.Name; Profile = $_.Profile; Url = $url ?? 'failed, see log'; Log = [IO.Path]::GetRelativePath($root, $_.Log) }
         } | Format-Table -AutoSize
 
         if ($failed) {
@@ -189,7 +195,8 @@ switch ($Command) {
 Usage: shop <command>
   build            build the solution
   migrate [-Seed]  run every *.Database project (-Seed also adds the sample data)
-  up               build, then start every *.Api in the background (logs in .shop/logs)
+  up               build, then start every *.Api in the background (logs in .shop/logs), launch profile
+                   "Local" if the project has an appsettings.Local.json, otherwise "http"
   down             stop the services started by `shop up`
   status           show which of them are running
   ui up            start the Angular apps in UI/ (Store, Admin) in the background (logs in .shop/logs)

@@ -23,21 +23,23 @@ macOS/Linux, and `scripts\shop` in Windows cmd or PowerShell. It works from any 
 ```bash
 docker compose up -d --wait postgres rabbitmq   # RabbitMQ UI: http://localhost:15672 (guest / guest)
 
-cd Payment.Api
-dotnet user-secrets set "Stripe:SecretKey" "sk_test_..."     # a Stripe sandbox for local development only
-dotnet user-secrets set "Stripe:WebhookSecret" "whsec_..."   # printed by `stripe listen`, see below
-cd ..
+# Optional, your own settings: copy X.Api/appsettings.Development.json to X.Api/appsettings.Local.json (git-excluded)
+# and add keys there, e.g. Stripe:SecretKey and Stripe:WebhookSecret in Payment.Api (see docs/Stripe.md).
 
 scripts/shop build           # dotnet build OnlineShop.slnx
 scripts/shop migrate -Seed   # every *.Database project; -Seed adds admin@shop.test / Admin123!, customer@shop.test / Customer123!, sample products and stock
-scripts/shop up              # builds, then starts every *.Api in the background (launch profile "http"); logs in .shop/logs/
+scripts/shop up              # builds, then starts every *.Api in the background (launch profile "Local" or "http", see below); logs in .shop/logs/
 scripts/shop status
 scripts/shop down            # stops what `shop up` started
 scripts/shop ui up           # ng serve for every app in UI/ (Store https://localhost:4200, Admin https://localhost:4201)
 scripts/shop ui down         # stops them with their child processes; `shop ui status` lists them
 ```
 
-`shop up` runs `dotnet run --no-build --launch-profile http --project X.Api` for each service. To debug one service in
+`shop up` runs `dotnet run --no-build --launch-profile Local --project X.Api` for each service that has an
+`appsettings.Local.json`, and `--launch-profile http` (environment Development) for the others. Under `Local` .NET
+reads `appsettings.json` + `appsettings.Local.json` only: no `appsettings.Development.json`, no user secrets, and no
+Development-only code (Identity.Api then needs `Jwt:SigningKey`, a PEM private key, in its Local file; in Development
+it makes one itself). `shop status` shows each service's profile. To debug one service in
 your IDE, first stop its copy (its PID is in `scripts/shop status`). New `*.Api` and `*.Database` projects are picked up automatically.
 
 Stripe can't reach `localhost`, so forward its webhooks with the [Stripe CLI](https://docs.stripe.com/stripe-cli):
@@ -48,8 +50,8 @@ stripe listen --api-key sk_test_... \
   --forward-to http://localhost:5281/api/stripe/webhook
 ```
 
-For staging and prod, create a webhook endpoint with the same four events in the Stripe Dashboard, as described in
-custom-electrical's `infra/stripe-webhook.md`. Give each environment its own Stripe sandbox.
+Setup, test cards, expiring a session, replaying events, troubleshooting and the staging/prod endpoint are in
+[docs/Stripe.md](../docs/Stripe.md).
 
 ### Message broker
 
