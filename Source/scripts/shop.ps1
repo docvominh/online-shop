@@ -1,6 +1,7 @@
 #!/usr/bin/env pwsh
 #Requires -Version 7
 # Dev commands for the online shop, on macOS, Linux and Windows (PowerShell 7).
+#   shop setup            create a git-ignored appsettings.Local.json for every *.Api that has none
 #   shop build            build the solution
 #   shop migrate [-Seed]  run every *.Database project (-Seed also adds the sample data)
 #   shop up               build, then start every *.Api in the background (logs in .shop/logs), with launch profile
@@ -86,6 +87,48 @@ function Show-Services([string]$File, [string]$ProcessName, [string]$StartComman
     $services | Select-Object $columns | Format-Table -AutoSize
 }
 
+# shop setup: every *.Api gets an appsettings.Local.json (a copy of its appsettings.Development.json) for machine-only
+# settings and keys. The files are git-ignored. A service that issues tokens (a "Jwt" section) gets its own signing key:
+# a private key in git would let anyone with the repo sign tokens, admin ones included.
+function Invoke-Setup {
+    $gitignore = Join-Path (Split-Path $root -Parent) '.gitignore'
+    $pattern = 'appsettings.Local.json'
+    if (-not (@(Get-Content $gitignore -ErrorAction SilentlyContinue) -contains $pattern)) {
+        Add-Content $gitignore "`n### Machine-only settings (shop setup) ###`n$pattern"
+        Write-Host "Added $pattern to .gitignore"
+    }
+
+    foreach ($project in Get-Projects 'Api') {
+        $folder = Split-Path $project
+        $local = Join-Path $folder 'appsettings.Local.json'
+        $done = @()
+        if (-not (Test-Path $local)) {
+            Copy-Item (Join-Path $folder 'appsettings.Development.json') $local
+            $done += 'created from appsettings.Development.json'
+        }
+
+        $settings = Get-Content $local -Raw | ConvertFrom-Json -AsHashtable
+        if ($settings.Contains('Jwt') -and -not $settings.Jwt['SigningKey']) {
+            $settings.Jwt['SigningKey'] = [Security.Cryptography.RSA]::Create(2048).ExportPkcs8PrivateKeyPem()
+            $settings | ConvertTo-Json -Depth 32 | Set-Content $local
+            $done += 'new Jwt:SigningKey'
+        }
+
+        Write-Host "$(Split-Path $folder -Leaf): $($done ? $done -join ', ' : 'already set up')"
+        $empty = @(Get-EmptySettings $settings)
+        if ($empty) { Write-Host "  empty in appsettings.Local.json, fill in if needed: $($empty -join ', ')" -ForegroundColor Yellow }
+    }
+}
+
+# The settings left as "" (e.g. Stripe:SecretKey), by their configuration path.
+function Get-EmptySettings([System.Collections.IDictionary]$Node, [string]$Path = '') {
+    foreach ($key in $Node.Keys) {
+        $name = $Path ? "${Path}:$key" : $key
+        if ($Node[$key] -is [System.Collections.IDictionary]) { Get-EmptySettings $Node[$key] $name }
+        elseif ($Node[$key] -is [string] -and $Node[$key] -eq '') { $name }
+    }
+}
+
 # Angular apps in UI/: every folder with an angular.json and a start script (Store, Admin; not the Shared package).
 function Get-UiApps {
     Get-ChildItem $ui -Directory | Where-Object {
@@ -134,6 +177,10 @@ function Invoke-Ui([string]$Action) {
 }
 
 switch ($Command) {
+    'setup' {
+        Invoke-Setup
+    }
+
     'build' {
         Invoke-Dotnet 'build', (Join-Path $root 'OnlineShop.slnx')
     }
@@ -193,6 +240,7 @@ switch ($Command) {
     default {
         Write-Host @'
 Usage: shop <command>
+  setup            create a git-ignored appsettings.Local.json for every *.Api that has none (and a token signing key)
   build            build the solution
   migrate [-Seed]  run every *.Database project (-Seed also adds the sample data)
   up               build, then start every *.Api in the background (logs in .shop/logs), launch profile

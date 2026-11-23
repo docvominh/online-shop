@@ -41,9 +41,8 @@ Store ─checkout─▶ Stripe Checkout ─event─▶ stripe listen (CLI) ─PO
 
 2. Use a Stripe **sandbox** (test mode, `sk_test_...`) meant only for local development. Never use a live key here.
 
-3. Put the secret key in `Source/Payment.Api/appsettings.Local.json` (git-excluded; copy it from
-   `appsettings.Development.json` if you don't have one). `scripts/shop up` runs Payment.Api with the `Local` launch
-   profile when that file exists:
+3. Put the secret key in `Source/Payment.Api/appsettings.Local.json` (git-ignored; `scripts/shop setup` creates it).
+   `scripts/shop up` runs Payment.Api with the `Local` launch profile when that file exists:
 
    ```json
    "Stripe": {

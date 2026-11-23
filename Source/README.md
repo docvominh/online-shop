@@ -23,8 +23,8 @@ macOS/Linux, and `scripts\shop` in Windows cmd or PowerShell. It works from any 
 ```bash
 docker compose up -d --wait postgres rabbitmq   # RabbitMQ UI: http://localhost:15672 (guest / guest)
 
-# Optional, your own settings: copy X.Api/appsettings.Development.json to X.Api/appsettings.Local.json (git-excluded)
-# and add keys there, e.g. Stripe:SecretKey and Stripe:WebhookSecret in Payment.Api (see docs/Stripe.md).
+scripts/shop setup           # once per clone: a git-ignored appsettings.Local.json per *.Api, copied from appsettings.Development.json;
+                             # Identity.Api's gets its own token signing key. Then fill in Payment.Api's Stripe keys (docs/Stripe.md)
 
 scripts/shop build           # dotnet build OnlineShop.slnx
 scripts/shop migrate -Seed   # every *.Database project; -Seed adds admin@shop.test / Admin123!, customer@shop.test / Customer123!, sample products and stock

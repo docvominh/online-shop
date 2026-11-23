@@ -20,3 +20,6 @@ dist/
 
 ### Dev CLI (shop up) ###
 .shop/
+
+### Machine-only settings (shop setup) ###
+appsettings.Local.json
