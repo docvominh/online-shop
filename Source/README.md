@@ -45,9 +45,7 @@ your IDE, first stop its copy (its PID is in `scripts/shop status`). New `*.Api`
 Stripe can't reach `localhost`, so forward its webhooks with the [Stripe CLI](https://docs.stripe.com/stripe-cli):
 
 ```bash
-stripe listen --api-key sk_test_... \
-  --events checkout.session.completed,checkout.session.async_payment_succeeded,checkout.session.expired,checkout.session.async_payment_failed \
-  --forward-to http://localhost:5281/api/stripe/webhook
+scripts/shop stripe up       # stripe listen with Payment.Api's Stripe:SecretKey; says if Stripe:WebhookSecret needs the CLI's whsec_...
 ```
 
 Setup, test cards, expiring a session, replaying events, troubleshooting and the staging/prod endpoint are in

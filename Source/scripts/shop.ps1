@@ -9,6 +9,7 @@
 #   shop down             stop the services started by `shop up`
 #   shop status           show which of them are running
 #   shop ui up|down|status  the same for the Angular apps in UI/ (ng serve for Store and Admin)
+#   shop stripe up        forward Stripe's webhook events to Payment.Api (stripe listen; Ctrl+C stops it)
 param([string]$Command, [switch]$Seed)
 
 Set-StrictMode -Version Latest
@@ -129,6 +130,33 @@ function Get-EmptySettings([System.Collections.IDictionary]$Node, [string]$Path 
     }
 }
 
+# shop stripe up: Stripe can't reach localhost, so the Stripe CLI receives the Checkout events and forwards them to
+# Payment.Api, signed with the CLI's own secret, which must be Payment.Api's Stripe:WebhookSecret. See docs/Stripe.md.
+function Invoke-Stripe([string]$Action) {
+    if ($Action -ne 'up') { throw 'Usage: shop stripe up' }
+    if (-not (Get-Command stripe -ErrorAction SilentlyContinue)) {
+        throw 'The Stripe CLI is missing: https://docs.stripe.com/stripe-cli#install (macOS: brew install stripe/stripe-cli/stripe)'
+    }
+
+    $local = Join-Path $root 'Payment.Api/appsettings.Local.json'
+    if (-not (Test-Path $local)) { throw 'Payment.Api/appsettings.Local.json is missing. Run `shop setup` first.' }
+    $settings = (Get-Content $local -Raw | ConvertFrom-Json -AsHashtable)['Stripe'] ?? @{}
+    $apiKey = $settings['SecretKey']
+    if ($apiKey -notlike 'sk_test_*') { throw 'Set Stripe:SecretKey in Payment.Api/appsettings.Local.json to a sandbox key (sk_test_...).' }
+
+    $secret = [regex]::Match((& stripe listen --api-key $apiKey --print-secret 2>&1) -join "`n", 'whsec_\w+').Value
+    if (-not $secret) { throw 'stripe listen --print-secret returned no secret. Is Stripe:SecretKey valid?' }
+    if ($settings['WebhookSecret'] -eq $secret) {
+        Write-Host 'Payment.Api Stripe:WebhookSecret matches the Stripe CLI.' -ForegroundColor Green
+    }
+    else {
+        Write-Host "Please update Payment.Api Stripe:WebhookSecret (appsettings.Local.json) with $secret, then restart it (shop down, shop up)." -ForegroundColor Yellow
+    }
+
+    $events = 'checkout.session.completed', 'checkout.session.async_payment_succeeded', 'checkout.session.expired', 'checkout.session.async_payment_failed'
+    & stripe listen --api-key $apiKey --events ($events -join ',') --forward-to http://localhost:5281/api/stripe/webhook
+}
+
 # Angular apps in UI/: every folder with an angular.json and a start script (Store, Admin; not the Shared package).
 function Get-UiApps {
     Get-ChildItem $ui -Directory | Where-Object {
@@ -237,6 +265,10 @@ switch ($Command) {
         Invoke-Ui ($args | Select-Object -First 1)
     }
 
+    'stripe' {
+        Invoke-Stripe ($args | Select-Object -First 1)
+    }
+
     default {
         Write-Host @'
 Usage: shop <command>
@@ -250,6 +282,7 @@ Usage: shop <command>
   ui up            start the Angular apps in UI/ (Store, Admin) in the background (logs in .shop/logs)
   ui down          stop them
   ui status        show which of them are running
+  stripe up        forward Stripe's webhook events to Payment.Api (stripe listen; Ctrl+C stops it)
 '@
         exit 1
     }

@@ -54,11 +54,9 @@ Store ─checkout─▶ Stripe Checkout ─event─▶ stripe listen (CLI) ─PO
    Without a Local file, Payment.Api runs as Development and reads them from user secrets instead
    (`dotnet user-secrets set "Stripe:SecretKey" "sk_test_..."` in `Source/Payment.Api`).
 
-4. Get the CLI's webhook signing secret and put it in `Stripe:WebhookSecret` the same way:
-
-   ```bash
-   stripe listen --api-key sk_test_... --print-secret          # prints whsec_...
-   ```
+4. Run `scripts/shop stripe up` (see below). If `Stripe:WebhookSecret` isn't the CLI's signing secret yet, it says
+   `Please update Payment.Api Stripe:WebhookSecret (appsettings.Local.json) with whsec_...`. Put that value in, the same
+   way as the key, and restart Payment.Api. (By hand: `stripe listen --api-key sk_test_... --print-secret`.)
 
    The secret stays the same for your machine and sandbox across `stripe listen` runs, so you set it once. Repeat this
    step if you switch to another sandbox or account.
@@ -67,7 +65,15 @@ Store ─checkout─▶ Stripe Checkout ─event─▶ stripe listen (CLI) ─PO
 
 ## Each dev session
 
-Start the services (`scripts/shop up`) and the UI (`scripts/shop ui up`), then keep this running in its own terminal:
+Start the services (`scripts/shop up`) and the UI (`scripts/shop ui up`), then keep this running in its own terminal
+(Ctrl+C stops it):
+
+```bash
+scripts/shop stripe up
+```
+
+It reads `Stripe:SecretKey` from `Payment.Api/appsettings.Local.json` (only a `sk_test_` key), checks
+`Stripe:WebhookSecret` against the CLI's secret, then runs:
 
 ```bash
 stripe listen --api-key sk_test_... \
