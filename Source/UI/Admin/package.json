@@ -18,10 +18,12 @@
         "@angular/platform-browser": "catalog:",
         "@angular/platform-browser-dynamic": "catalog:",
         "@angular/router": "catalog:",
+        "@pdminh/ui-kit": "0.0.4",
+        "@shop/shared": "workspace:*",
+        "@toast-ui/editor": "^3.2.2",
+        "chart.js": "^4.6.1",
         "rxjs": "catalog:",
         "tslib": "catalog:",
-        "zone.js": "catalog:",
-        "@shop/shared": "workspace:*",
-        "@toast-ui/editor": "^3.2.2"
+        "zone.js": "catalog:"
     }
 }

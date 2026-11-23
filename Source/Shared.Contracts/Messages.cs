@@ -31,6 +31,9 @@ public sealed record PaymentCompleted(Guid OrderId, string PaymentIntentId);
 // The Stripe session expired unpaid, or a delayed payment method (e.g. direct debit) failed.
 public sealed record PaymentFailed(Guid OrderId, string Reason);
 
+// Saga → anyone: the order was paid. Published once, on the move to Paid, even if Stripe repeats its webhook.
+public sealed record OrderPaid(Guid OrderId);
+
 // Product → Order: Order keeps its own copy of what checkout needs, so it never calls Product.Api.
 // UnitPrice is what the customer pays: the discounted price when there is one. LargeItem raises the shipping fee.
 // Unpublished products can't be bought.

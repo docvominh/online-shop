@@ -3,7 +3,10 @@ using System.Reflection;
 using Microsoft.AspNetCore.Authorization;
 
 using Product.Api.Features.Catalog;
+using Product.Api.Features.Files;
 using Product.Api.Features.Manage;
+
+using Shared.Web;
 
 using Shouldly;
 
@@ -15,6 +18,7 @@ public sealed class AuthorizationTests
     [TestMethod]
     [DataRow(typeof(ManagerProductController))]
     [DataRow(typeof(ManagerTagController))]
+    [DataRow(typeof(ManagerFileController))]
     public void ManagerControllers_ShouldRequireAdminRole(Type controller)
     {
         // Arrange

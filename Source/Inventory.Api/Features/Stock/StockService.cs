@@ -17,6 +17,8 @@ public interface IStockService
     // Makes the order's reserved units available again. Does nothing if the order has no reservation.
     public Task ReleaseAsync(Guid orderId, CancellationToken cancellationToken);
 
+    public Task<List<StockItem>> GetAllAsync(CancellationToken cancellationToken);
+
     public Task<StockItem?> GetAsync(Guid productId, CancellationToken cancellationToken);
 
     public Task<StockItem> SetOnHandAsync(Guid productId, int onHand, CancellationToken cancellationToken);
@@ -58,6 +60,8 @@ public sealed class StockService(InventoryDbContext db) : IStockService
 
     public Task ReleaseAsync(Guid orderId, CancellationToken cancellationToken) =>
         SettleAsync(orderId, (item, quantity) => item.Release(quantity), cancellationToken);
+
+    public Task<List<StockItem>> GetAllAsync(CancellationToken cancellationToken) => db.StockItems.AsNoTracking().ToListAsync(cancellationToken);
 
     public Task<StockItem?> GetAsync(Guid productId, CancellationToken cancellationToken) =>
         db.StockItems.AsNoTracking().FirstOrDefaultAsync(i => i.ProductId == productId, cancellationToken);

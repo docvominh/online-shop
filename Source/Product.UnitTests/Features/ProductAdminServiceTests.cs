@@ -1,12 +1,14 @@
 using MassTransit;
 
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 
 using Moq;
 
 using Product.Api;
 using Product.Api.Domain;
+using Product.Api.Features.Files;
 using Product.Api.Features.Manage;
 
 using Shared.Contracts;
@@ -30,7 +32,9 @@ public sealed class ProductAdminServiceTests
     {
         db.Tags.Add(fuseBox);
         await db.SaveChangesAsync();
-        sut = new ProductAdminService(db, publishEndpoint.Object, new FakeTimeProvider(Now));
+        var time = new FakeTimeProvider(Now);
+        var files = new FileService(db, Mock.Of<IFileStorage>(), Options.Create(new StorageOptions()), time);
+        sut = new ProductAdminService(db, publishEndpoint.Object, time, files);
     }
 
     [TestMethod]
@@ -127,5 +131,23 @@ public sealed class ProductAdminServiceTests
         // Assert
         updated.ShouldBeNull();
         publishEndpoint.VerifyNoOtherCalls();
+    }
+
+    [TestMethod]
+    public async Task CreateAsync_ShouldLinkFilesUploadedWhileCreating_ButNotOtherProductsFiles()
+    {
+        // Arrange
+        var otherProduct = Guid.NewGuid();
+        var uploaded = new ProductFile(Guid.NewGuid(), null, "fuse.png", "a/fuse.png", "/product/a/fuse.png", "image/png", 10, Now);
+        var someoneElses = new ProductFile(Guid.NewGuid(), otherProduct, "box.png", "b/box.png", "/product/b/box.png", "image/png", 10, Now);
+        db.ProductFiles.AddRange(uploaded, someoneElses);
+        await db.SaveChangesAsync();
+
+        // Act
+        var product = await sut.CreateAsync(Request([fuseBox.Id]) with { FileIds = [uploaded.Id, someoneElses.Id] }, "admin", CancellationToken.None);
+
+        // Assert
+        (await db.ProductFiles.AsNoTracking().SingleAsync(f => f.Id == uploaded.Id)).ProductId.ShouldBe(product.Id);
+        (await db.ProductFiles.AsNoTracking().SingleAsync(f => f.Id == someoneElses.Id)).ProductId.ShouldBe(otherProduct);
     }
 }

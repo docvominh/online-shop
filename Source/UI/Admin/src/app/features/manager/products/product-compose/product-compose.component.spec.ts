@@ -21,6 +21,8 @@ describe('ProductComposeComponent', () => {
         tagIds: ['t1'],
     };
 
+    const images = [{ id: 'f1', name: 'busbar.png', url: '/devstoreaccount1/product/a/busbar.png', size: 10 }];
+
     async function render(id: string | null) {
         TestBed.configureTestingModule({
             imports: [ProductComposeComponent],
@@ -39,6 +41,10 @@ describe('ProductComposeComponent', () => {
         if (id) http.expectOne(`/api/manager/products/${id}`).flush(saved);
         await fixture.whenStable();
         fixture.detectChanges();
+        // The attachment panel loads an existing product's files.
+        if (id) http.expectOne(request => request.url === '/api/manager/files' && request.params.get('productId') === id).flush(images);
+        await fixture.whenStable();
+        fixture.detectChanges();
         return { component: fixture.componentInstance, navigate };
     }
     afterEach(() => http.verify());
@@ -52,10 +58,30 @@ describe('ProductComposeComponent', () => {
         expect(request.request.method).toBe('POST');
         expect(request.request.body).toEqual(jasmine.objectContaining({ productSize: 'Large', price: 120, pricePartner: 90, selectedTagIds: ['t1'] }));
         expect('tagIds' in request.request.body).toBeFalse();
-        expect('fileIds' in request.request.body).toBeFalse();
+        expect(request.request.body.fileIds).toEqual([]);
         request.flush(saved);
         await saving;
         expect(navigate).toHaveBeenCalledWith('/products');
+    });
+
+    it('links images uploaded while creating, and fills an empty image field with the first one', async () => {
+        const { component } = await render(null);
+        component.product = { ...saved, id: undefined, productImage: '' };
+
+        component.attachmentsChanged([{ id: 'f9', name: 'spec.pdf', url: '/x/spec.pdf', size: 1 }, ...images]);
+
+        expect(component.product.productImage).toBe('/devstoreaccount1/product/a/busbar.png');
+        const saving = component.save();
+        const request = http.expectOne('/api/manager/products');
+        expect(request.request.body.fileIds).toEqual(['f9', 'f1']);
+        request.flush(saved);
+        await saving;
+    });
+
+    it('keeps an image already chosen', async () => {
+        const { component } = await render('p3');
+        component.attachmentsChanged(images);
+        expect(component.product.productImage).toBe(saved.productImage);
     });
 
     it('updates the product being edited', async () => {
@@ -64,6 +90,7 @@ describe('ProductComposeComponent', () => {
         const saving = component.save();
         const request = http.expectOne('/api/manager/products/p3');
         expect(request.request.method).toBe('PUT');
+        expect('fileIds' in request.request.body).toBeFalse();
         request.flush(saved);
         await saving;
     });

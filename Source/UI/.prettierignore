@@ -2,3 +2,5 @@ node_modules
 dist
 coverage
 .angular
+# Written by pnpm; formatting it only causes churn on the next install.
+pnpm-lock.yaml

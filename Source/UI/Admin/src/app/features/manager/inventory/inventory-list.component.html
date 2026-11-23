@@ -1,0 +1,67 @@
+<h1 class="title is-4">Inventory</h1>
+<p class="mb-4">Set the units on hand after a stock count or delivery. Reserved units belong to unpaid orders; only available units can be ordered.</p>
+@if (error()) {
+    <p class="help is-danger" role="alert">{{ error() }}</p>
+}
+<app-table-controls [state]="table" />
+<table class="table is-bordered is-striped">
+    <thead>
+        <tr>
+            <th>Product</th>
+            <th>On hand</th>
+            <th>Reserved</th>
+            <th>Available</th>
+        </tr>
+    </thead>
+    <tbody>
+        @for (row of table.visible(); track row.product.id) {
+            <tr>
+                <td>
+                    <div class="row-detail">
+                        @if (row.product.productImage) {
+                            <img [src]="row.product.productImage" alt="" />
+                        }
+                        <div>
+                            <p class="title is-6">{{ row.product.name }}</p>
+                            @if (!row.product.publish) {
+                                <span class="tag is-light">Draft</span>
+                            }
+                            @if (!row.stock) {
+                                <span class="tag is-warning is-light">Not tracked</span>
+                            }
+                        </div>
+                    </div>
+                </td>
+                <td>
+                    <form class="field has-addons" (ngSubmit)="save(row)">
+                        <div class="control">
+                            <input
+                                class="input stock-input"
+                                [class.is-danger]="row.error"
+                                type="number"
+                                min="0"
+                                step="1"
+                                [name]="'onHand-' + row.product.id"
+                                [attr.aria-label]="'Units on hand of ' + row.product.name"
+                                [ngModel]="row.onHand"
+                                (ngModelChange)="edit(row.product.id, $event)"
+                            />
+                        </div>
+                        <div class="control">
+                            <button class="button is-success" type="submit" [class.is-loading]="row.saving" [disabled]="!canSave(row)">Save</button>
+                        </div>
+                    </form>
+                    @if (row.error) {
+                        <p class="help is-danger" role="alert">{{ row.error }}</p>
+                    }
+                </td>
+                <td>{{ row.stock?.reserved ?? 0 }}</td>
+                <td>{{ row.stock?.available ?? 0 }}</td>
+            </tr>
+        } @empty {
+            <tr>
+                <td colspan="4">No products.</td>
+            </tr>
+        }
+    </tbody>
+</table>

@@ -102,12 +102,29 @@ public sealed class CatalogServiceTests
         var url = "Fuse-Box-12";
 
         // Act
-        var product = await sut.GetAsync(url, CancellationToken.None);
+        var product = await sut.GetAsync(url, false, CancellationToken.None);
 
         // Assert
         product.ShouldNotBeNull();
         product.DescriptionHtml.ShouldBe("<p><strong>Heavy</strong> duty</p>\n");
         product.Tags.ShouldBe(["fuse-box"]);
+        product.Draft.ShouldBeFalse();
+    }
+
+    [TestMethod]
+    public async Task GetAsync_ShouldReturnDraft_WhenDraftsAreIncluded()
+    {
+        // Arrange
+        const bool includeDrafts = true;
+
+        // Act
+        var draft = await sut.GetAsync("draft-fuse-box", includeDrafts, CancellationToken.None);
+        var published = await sut.GetAsync("fuse-box-12", includeDrafts, CancellationToken.None);
+
+        // Assert
+        draft.ShouldNotBeNull();
+        draft.Draft.ShouldBeTrue();
+        published!.Draft.ShouldBeFalse();
     }
 
     [TestMethod]
@@ -119,7 +136,7 @@ public sealed class CatalogServiceTests
         var cancellationToken = CancellationToken.None;
 
         // Act
-        var product = await sut.GetAsync(url, cancellationToken);
+        var product = await sut.GetAsync(url, false, cancellationToken);
 
         // Assert
         product.ShouldBeNull();

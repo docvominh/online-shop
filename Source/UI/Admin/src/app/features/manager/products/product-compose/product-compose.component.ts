@@ -1,10 +1,11 @@
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
-import { ManagedTag, ProductForm, ProductSize } from '../../manager.models';
+import { ManagedFile, ManagedTag, ProductForm, ProductSize } from '../../manager.models';
 import { ManagerService } from '../../manager.service';
 import { TagPickerComponent } from './tag-picker.component';
 import { MarkdownEditorComponent } from './markdown-editor.component';
+import { AttachmentsComponent } from './attachments.component';
 import { addressErrors } from '@shop/shared';
 
 const LIST_URL = '/products';
@@ -12,7 +13,7 @@ const LIST_URL = '/products';
 @Component({
     selector: 'app-product-compose',
     standalone: true,
-    imports: [FormsModule, TagPickerComponent, MarkdownEditorComponent],
+    imports: [FormsModule, TagPickerComponent, MarkdownEditorComponent, AttachmentsComponent],
     templateUrl: './product-compose.component.html',
     styleUrls: ['./product-compose.component.scss'],
 })
@@ -40,6 +41,8 @@ export class ProductComposeComponent {
         publish: false,
         tagIds: [],
     };
+    // Uploaded while creating; sent with the save so they are linked to the new product.
+    fileIds: string[] = [];
 
     constructor() {
         this.load();
@@ -56,7 +59,9 @@ export class ProductComposeComponent {
         this.fieldErrors.set({});
         try {
             const { id: _id, tagIds, ...product } = this.product;
-            await this.manager.saveProduct(this.id, { ...product, selectedTagIds: tagIds });
+            // An existing product's uploads are linked as they happen.
+            const links = this.id === null ? { fileIds: this.fileIds } : {};
+            await this.manager.saveProduct(this.id, { ...product, selectedTagIds: tagIds, ...links });
             await this.router.navigateByUrl(LIST_URL);
         } catch (error) {
             const { fields, general } = addressErrors(error);
@@ -65,6 +70,13 @@ export class ProductComposeComponent {
         } finally {
             this.saving.set(false);
         }
+    }
+
+    // The first image uploaded fills an empty image field; any file's URL can still be pasted there.
+    attachmentsChanged(files: ManagedFile[]): void {
+        this.fileIds = files.map(file => file.id);
+        const image = files.find(file => !file.name.toLowerCase().endsWith('.pdf'));
+        if (!this.product.productImage && image) this.product.productImage = image.url;
     }
 
     cancel(): void {

@@ -2,10 +2,9 @@ import { Component, effect, inject, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { CartItem, CartService, MAX_QUANTITY } from '../../../core/cart.service';
-import { PricePipe, addressErrors } from '@shop/shared';
-import { AddressFormComponent, emptyAddress } from '../address-form/address-form.component';
+import { AddressFormComponent, PricePipe, ShippingAddress, addressErrors, emptyAddress } from '@shop/shared';
 import { OrderTotalsComponent } from '../order-totals/order-totals.component';
-import { CartQuote, ShippingAddress } from '../order.models';
+import { CartQuote } from '../order.models';
 import { OrderService } from '../order.service';
 
 @Component({

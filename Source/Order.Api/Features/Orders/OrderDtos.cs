@@ -61,6 +61,19 @@ public sealed record ShippingAddressRequest : IValidatableObject
         }
     }
 
+    public static ShippingAddressRequest From(ShippingAddress address) => new ()
+    {
+        FirstName = address.FirstName,
+        LastName = address.LastName,
+        Phone = address.Phone,
+        Email = address.Email,
+        Address = address.Address,
+        Location = address.Location,
+        Country = address.Country,
+        State = address.State,
+        PostCode = address.PostCode
+    };
+
     // Call only after validation passed.
     public ShippingAddress ToDomain() => new (FirstName!, LastName!, Phone!, Email!, Address!, Location!, Country!, State!, PostCode!);
 }
@@ -86,11 +99,13 @@ public sealed record CartQuote(IReadOnlyList<CartLine> Items, decimal Subtotal, 
 
 public sealed record OrderCustomer(string Name, string Phone, string Email, string ShippingAddress);
 
-// Status is the saga state: Submitted, AwaitingPayment, Paid, Rejected or Cancelled.
+// Status: Submitted, AwaitingPayment, Paid, Rejected or Cancelled (the saga), then Shipped and Done (OrderStatus).
 // The UI polls this after checkout and sends the customer to PaymentUrl once it appears.
 public sealed record OrderResponse(
     Guid OrderId,
+    int OrderNumber,
     string Status,
+    string? TrackingNumber,
     string? PaymentUrl,
     string? FailureReason,
     DateTime CreatedOn,

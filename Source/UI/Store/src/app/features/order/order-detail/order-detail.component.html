@@ -11,6 +11,12 @@
                     @case ('Paid') {
                         <span class="tag is-success is-medium">PAID</span>
                     }
+                    @case ('Shipped') {
+                        <span class="tag is-success is-medium">SHIPPED</span>
+                    }
+                    @case ('Done') {
+                        <span class="tag is-success is-medium">DELIVERED</span>
+                    }
                     @case ('Rejected') {
                         <span class="tag is-danger is-light is-medium">REJECTED</span>
                     }
@@ -22,18 +28,25 @@
                     }
                 }
             </h3>
-            <p class="is-size-7 has-text-grey">Order {{ order.orderId }}. Keep this page's link to come back to your order.</p>
+            <p class="is-size-7 has-text-grey">Order #{{ order.orderNumber }}. Keep this page's link to come back to your order.</p>
         </div>
 
         <div
             class="notification"
             [class.is-danger]="order.status === 'Rejected' || order.status === 'Cancelled'"
-            [class.is-success]="order.status === 'Paid'"
+            [class.is-success]="order.status === 'Paid' || order.status === 'Shipped' || order.status === 'Done'"
             role="status"
         >
             @switch (order.status) {
                 @case ('Paid') {
                     Your payment was received. We're working on your order.
+                }
+                @case ('Shipped') {
+                    Your order is on its way.
+                    <a [href]="trackingUrl(order.trackingNumber ?? '')" target="_blank" rel="noopener">Track parcel {{ order.trackingNumber }}</a>
+                }
+                @case ('Done') {
+                    Your order has been delivered. Thank you for shopping with us.
                 }
                 @case ('Rejected') {
                     We couldn't take this order: {{ order.failureReason }} You have not been charged.

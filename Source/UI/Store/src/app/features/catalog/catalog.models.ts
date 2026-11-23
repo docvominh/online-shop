@@ -14,6 +14,8 @@ export interface ProductDetail extends ProductSummary {
     // Large items add to the shipping fee.
     largeItem: boolean;
     tags: string[];
+    // Only in a signed-in admin's preview of an unpublished product; customers never get drafts.
+    draft: boolean;
 }
 
 // A titled product grid: a category page, search results, or a section of the home page.

@@ -2,7 +2,8 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { CartItem } from '../../core/cart.service';
-import { CartQuote, CountryOption, OrderDetail, ShippingAddress } from './order.models';
+import { ShippingAddress } from '@shop/shared';
+import { CartQuote, OrderDetail } from './order.models';
 
 const toRequestItems = (items: readonly CartItem[]) => items.map(item => ({ productId: item.id, quantity: item.quantity }));
 
@@ -24,9 +25,5 @@ export class OrderService {
 
     order(orderId: string): Promise<OrderDetail> {
         return firstValueFrom(this.http.get<OrderDetail>(`/api/orders/${encodeURIComponent(orderId)}`));
-    }
-
-    countries(): Promise<CountryOption[]> {
-        return firstValueFrom(this.http.get<CountryOption[]>('/api/countries'));
     }
 }

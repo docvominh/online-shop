@@ -21,36 +21,16 @@ export interface CartQuote extends Totals {
     items: CartLine[];
 }
 
-export interface ShippingAddress {
-    firstName: string;
-    lastName: string;
-    phone: string;
-    email: string;
-    address: string;
-    location: string;
-    country: string;
-    state: string;
-    postCode: string;
-}
-
-export interface StateOption {
-    code: string;
-    name: string;
-}
-
-export interface CountryOption {
-    code: string;
-    name: string;
-    phonePrefix: string;
-    states: StateOption[];
-}
-
 // The checkout saga's state: Submitted → AwaitingPayment → Paid, or Rejected (out of stock) / Cancelled (not paid).
-export type OrderStatus = 'Submitted' | 'AwaitingPayment' | 'Paid' | 'Rejected' | 'Cancelled';
+// A paid order then becomes Shipped (with a tracking number) and Done, as the shop records them.
+export type OrderStatus = 'Submitted' | 'AwaitingPayment' | 'Paid' | 'Shipped' | 'Done' | 'Rejected' | 'Cancelled';
 
 export interface OrderDetail extends Totals {
     orderId: string;
+    // Short number to quote to the shop.
+    orderNumber: number;
     status: OrderStatus;
+    trackingNumber: string | null;
     // Stripe Checkout page, while the order is AwaitingPayment.
     paymentUrl: string | null;
     failureReason: string | null;

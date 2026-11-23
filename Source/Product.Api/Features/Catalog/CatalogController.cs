@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
 
+using Shared.Web;
+
 namespace Product.Api.Features.Catalog;
 
 // The public store: open to guests.
@@ -13,7 +15,8 @@ public class CatalogController(ICatalogService catalogService) : ControllerBase
     public Task<List<ProductSummary>> Search([FromQuery] string? search, [FromQuery] string? tag, CancellationToken cancellationToken) =>
         catalogService.SearchAsync(search, tag, cancellationToken);
 
+    // A signed-in Admin also gets unpublished products, so the Admin app can preview a draft on its real page.
     [HttpGet("{url}")]
     public async Task<ActionResult<ProductDetail>> Get(string url, CancellationToken cancellationToken) =>
-        await catalogService.GetAsync(url, cancellationToken) is { } product ? product : NotFound();
+        await catalogService.GetAsync(url, User.IsInRole(Roles.Admin), cancellationToken) is { } product ? product : NotFound();
 }

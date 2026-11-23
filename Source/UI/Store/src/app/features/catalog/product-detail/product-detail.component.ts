@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { Title } from '@angular/platform-browser';
@@ -24,6 +24,8 @@ export class ProductDetailComponent {
     readonly product = signal<ProductDetail | null>(null);
     readonly error = signal('');
     readonly message = signal<{ type: 'success' | 'danger'; text: string } | null>(null);
+    // An admin's draft preview can't be bought: checkout only takes published products.
+    readonly canBuy = computed(() => !!this.product() && !this.product()!.draft);
     quantity = 1;
 
     constructor() {
@@ -52,6 +54,7 @@ export class ProductDetailComponent {
     }
 
     addToCart(): void {
+        if (!this.canBuy()) return;
         const quantity = Number(this.quantity);
         if (!Number.isInteger(quantity) || quantity <= 0 || quantity > MAX_QUANTITY) {
             this.message.set({ type: 'danger', text: `Quantity must be between 1 and ${MAX_QUANTITY}.` });

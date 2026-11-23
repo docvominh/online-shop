@@ -10,8 +10,11 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
             <div class="container is-max-widescreen">
                 <div class="tabs is-centered">
                     <ul>
+                        <li routerLinkActive="is-active"><a routerLink="/orders">Order</a></li>
+                        <li routerLinkActive="is-active"><a routerLink="/revenue">Revenue</a></li>
                         <li routerLinkActive="is-active"><a routerLink="/products">Product</a></li>
                         <li routerLinkActive="is-active"><a routerLink="/tags">Tag</a></li>
+                        <li routerLinkActive="is-active"><a routerLink="/inventory">Inventory</a></li>
                     </ul>
                 </div>
                 <router-outlet />

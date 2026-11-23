@@ -2,6 +2,7 @@ using Inventory.Api;
 using Inventory.Api.Features.Stock;
 
 using Shared.Messaging;
+using Shared.Web;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -14,6 +15,9 @@ builder.Services.AddMessaging<InventoryDbContext>(
         bus.AddConsumer<ReleaseStockConsumer>();
     }
 );
+
+// The stock pages need an Admin access token from Identity.Api (Authentication:Schemes:Bearer).
+builder.Services.AddAccessTokens();
 
 builder.Services.AddScoped<IStockService, StockService>();
 builder.Services.AddControllers();
@@ -28,6 +32,8 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+app.UseAuthentication();
+app.UseAuthorization();
 app.MapControllers();
 
 app.Run();

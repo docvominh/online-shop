@@ -1,6 +1,7 @@
 namespace Order.Api.Domain;
 
-// What the customer bought, with names and prices as they were at checkout. Its progress lives in the saga (OrderState).
+// What the customer bought, with names and prices as they were at checkout. Payment progress lives in the saga
+// (OrderState), which ends at Paid; shipping a paid order is recorded here by the admin (Ship, Complete).
 public class Order
 {
     private Order() { } // For EF Core.
@@ -30,7 +31,7 @@ public class Order
 
     public string CustomerEmail { get; private init; } = null!;
 
-    public ShippingAddress Customer { get; private init; } = null!;
+    public ShippingAddress Customer { get; private set; } = null!;
 
     public decimal Subtotal { get; private init; }
 
@@ -44,6 +45,63 @@ public class Order
     public DateTime CreatedOn { get; private init; }
 
     public List<OrderLine> Lines { get; private init; } = [];
+
+    // Short number for people (admin search, emails, phone calls), assigned by the database from 1000.
+    public int OrderNumber { get; private init; }
+
+    // Australia Post tracking number, set when the order ships.
+    public string? TrackingNumber { get; private set; }
+
+    public DateTime? ShippedOn { get; private set; }
+
+    public DateTime? CompletedOn { get; private set; }
+
+    // Hidden from the admin list; the customer's link still works.
+    public bool Deleted { get; private set; }
+
+    public void ChangeShippingAddress(ShippingAddress customer)
+    {
+        if (ShippedOn is not null)
+        {
+            throw new InvalidOperationException("The order has shipped, so its address can't be changed.");
+        }
+
+        Customer = customer;
+    }
+
+    // Returns true the first time, when the customer should be told; later calls only correct the tracking number.
+    public bool Ship(string trackingNumber, DateTime now)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(trackingNumber);
+
+        if (CompletedOn is not null)
+        {
+            throw new InvalidOperationException("The order is done, so it can't be changed.");
+        }
+
+        TrackingNumber = trackingNumber.Trim();
+
+        if (ShippedOn is not null)
+        {
+            return false;
+        }
+
+        ShippedOn = now;
+
+        return true;
+    }
+
+    public void Complete(DateTime now)
+    {
+        if (ShippedOn is null)
+        {
+            throw new InvalidOperationException("Only a shipped order can be marked done.");
+        }
+
+        CompletedOn ??= now;
+    }
+
+    public void Delete() => Deleted = true;
 }
 
 public class OrderLine

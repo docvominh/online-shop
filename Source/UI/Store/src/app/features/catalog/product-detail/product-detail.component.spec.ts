@@ -21,9 +21,10 @@ describe('ProductDetailComponent', () => {
         priceDiscounted: 40,
         largeItem: false,
         tags: ['busbar'],
+        draft: false,
     };
 
-    async function render() {
+    async function render(detail: ProductDetail = product) {
         TestBed.configureTestingModule({
             imports: [ProductDetailComponent],
             providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([]), { provide: ActivatedRoute, useValue: { paramMap: params } }],
@@ -31,7 +32,7 @@ describe('ProductDetailComponent', () => {
         http = TestBed.inject(HttpTestingController);
         const fixture = TestBed.createComponent(ProductDetailComponent);
         fixture.detectChanges();
-        http.expectOne('/api/products/busbar').flush(product);
+        http.expectOne('/api/products/busbar').flush(detail);
         await fixture.whenStable();
         fixture.detectChanges();
         return { fixture, component: fixture.componentInstance, element: fixture.nativeElement as HTMLElement };
@@ -93,5 +94,20 @@ describe('ProductDetailComponent', () => {
         await fixture.whenStable();
         fixture.detectChanges();
         expect((fixture.nativeElement as HTMLElement).querySelector('[role="alert"]')?.textContent).toContain('Product not found.');
+    });
+
+    it('lets customers buy a published product', async () => {
+        const { component } = await render();
+        expect(component.canBuy()).toBeTrue();
+    });
+
+    it("does not let an admin's draft preview be added to the cart", async () => {
+        const { component } = await render({ ...product, draft: true });
+        expect(component.canBuy()).toBeFalse();
+
+        component.addToCart();
+
+        expect(TestBed.inject(CartService).items()).toEqual([]);
+        expect(component.message()).toBeNull();
     });
 });

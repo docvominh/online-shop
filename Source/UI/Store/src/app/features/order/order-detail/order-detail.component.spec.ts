@@ -11,7 +11,9 @@ describe('OrderDetailComponent', () => {
 
     const order = (status: OrderStatus, paymentUrl: string | null = null): OrderDetail => ({
         orderId: 'o1',
+        orderNumber: 1042,
         status,
+        trackingNumber: status === 'Shipped' || status === 'Done' ? '33ABC' : null,
         paymentUrl,
         failureReason: status === 'Rejected' ? 'Not enough stock.' : null,
         createdOn: '2026-11-21T00:00:00Z',
@@ -97,6 +99,17 @@ describe('OrderDetailComponent', () => {
         expect(component.order()?.failureReason).toBe('Not enough stock.');
         expect(assign).not.toHaveBeenCalled();
     }));
+
+    for (const status of ['Shipped', 'Done'] as const) {
+        it(`does not poll a ${status} order`, fakeAsync(() => {
+            const { component } = create({ payment: 'success' });
+
+            respond(order(status));
+
+            expect(component.polling()).toBeFalse();
+            expect(component.trackingUrl(component.order()!.trackingNumber!)).toBe('https://auspost.com.au/mypost/track/details/33ABC');
+        }));
+    }
 
     it('gives up after the last poll and says so', fakeAsync(() => {
         const { component } = create();

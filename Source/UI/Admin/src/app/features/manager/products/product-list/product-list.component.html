@@ -46,7 +46,9 @@
                     </div>
                 </td>
                 <td class="actions">
-                    <a [routerLink]="['/product', product.friendlyUrl]" target="_blank" title="Preview"><i class="fa-regular fa-eye"></i></a>
+                    <a [href]="previewUrl(product)" target="_blank" rel="noopener" title="Preview in the Store (drafts show when you are signed in there)"
+                        ><i class="fa-regular fa-eye"></i
+                    ></a>
                     <a [routerLink]="['/products', product.id]" title="Edit"><i class="fa-regular fa-pen-to-square"></i></a>
                 </td>
             </tr>

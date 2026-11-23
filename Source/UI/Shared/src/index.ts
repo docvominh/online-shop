@@ -13,3 +13,7 @@ export * from './account/form-utils';
 export * from './account/login/login.component';
 export * from './ui/price.pipe';
 export * from './ui/address-errors';
+export * from './address/address.models';
+export * from './address/country.service';
+export * from './address/address-form.component';
+export * from './ui/tracking';

@@ -63,13 +63,14 @@ public sealed class OrderService(OrderDbContext db, IPublishEndpoint publishEndp
             return null;
         }
 
-        // The saga row appears a moment after checkout, once the broker delivers OrderSubmitted.
         var state = await db.OrderStates.AsNoTracking().FirstOrDefaultAsync(s => s.CorrelationId == orderId, cancellationToken);
         var customer = order.Customer;
 
         return new OrderResponse(
             order.Id,
-            state?.CurrentState ?? "Submitted",
+            order.OrderNumber,
+            OrderStatus.Of(order, state),
+            order.TrackingNumber,
             state?.PaymentUrl,
             state?.FailureReason,
             order.CreatedOn,

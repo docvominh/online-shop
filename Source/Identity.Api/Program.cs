@@ -2,11 +2,12 @@ using System.Threading.RateLimiting;
 
 
 using Identity.Api;
-using Identity.Api.Email;
 using Identity.Api.Features.Auth;
 using Identity.Api.Features.Keys;
 
 using Microsoft.EntityFrameworkCore;
+
+using Shared.Web.Email;
 
 var builder = WebApplication.CreateBuilder(args);
 

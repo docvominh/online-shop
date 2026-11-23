@@ -5,10 +5,10 @@ Checkout runs as a saga across Order, Inventory and Payment, connected by Rabbit
 | Service | Port (http) | Database | Owns |
 |---|---|---|---|
 | Identity.Api | 5180 | IdentityDb | users, roles, refresh tokens; issues access tokens (ASP.NET Core Identity) |
-| Order.Api | 5269 | OrderDb | orders, product price copy, **checkout saga** |
-| Inventory.Api | 5252 | InventoryDb | stock and reservations |
+| Order.Api | 5269 | OrderDb | orders, product price copy, **checkout saga**; admin order pages (ship, address, revenue) |
+| Inventory.Api | 5252 | InventoryDb | stock and reservations; admin stock page |
 | Payment.Api | 5281 | PaymentDb | Stripe Checkout sessions, Stripe webhook |
-| Product.Api | 5065 | ProductDb | products and tags; public catalog and admin pages; publishes `ProductUpdated` |
+| Product.Api | 5065 | ProductDb + Blob | products, tags and their uploaded images; public catalog and admin pages; publishes `ProductUpdated` |
 
 Shared projects: `Shared.Contracts` (saga messages), `Shared.Messaging` (broker + transactional outbox setup), `Shared.Database` (DbUp runner),
 `Shared.Web` (HTTP setup such as CORS), tested in `Shared.UnitTests`.
@@ -78,6 +78,11 @@ curl -X POST http://localhost:5180/api/auth/login -H 'Content-Type: application/
 curl -H "Authorization: Bearer <accessToken>" http://localhost:5065/api/manager/products
 ```
 
+Product images are uploaded from the Admin app to `/api/manager/files` (JPEG, PNG, GIF, WebP or PDF, 20 MB per
+request) and stored in Blob storage, container `product` (`ConnectionStrings:BlobStorage`; azurite from `compose.yaml`
+locally). Their URLs start with `Storage:PublicUrl`: the storage account or a CDN in production, `/devstoreaccount1`
+locally, which the Store's and Admin's dev servers proxy to azurite so images load on their https pages.
+
 Every create or update publishes `ProductUpdated` with what checkout needs: the price a customer pays
 (`PriceDiscounted ?? Price`), friendly URL, image, whether it is large (shipping) and whether it is published. Order keeps
 its own copy for checkout. The partner price never leaves the admin endpoints.
@@ -124,9 +129,23 @@ curl http://localhost:5269/api/orders/{orderId}
 # Status: Submitted → AwaitingPayment (paymentUrl set) → Paid
 #         or Rejected (out of stock: try product 2222…, which has no stock)
 #         or Cancelled (session expired / payment failed / Stripe not configured; stock released)
+#         then Shipped and Done, set by the admin
 
-curl http://localhost:5252/api/stock/11111111-1111-1111-1111-111111111111
+# Admin (Admin access token): orders newest first (?search= number, name, email, phone, address), one by number,
+# PUT …/address, POST …/ship {"trackingNumber"} (paid orders; emails the customer once), POST …/complete, DELETE (hides)
+curl -H "Authorization: Bearer <admin accessToken>" http://localhost:5269/api/manager/orders?search=1000
+curl -X POST -H "Authorization: Bearer <admin accessToken>" -H 'Content-Type: application/json' \
+  -d '{"trackingNumber":"33ABC0001"}' http://localhost:5269/api/manager/orders/1000/ship   # 409 unless Paid
+curl -H "Authorization: Bearer <admin accessToken>" 'http://localhost:5269/api/manager/revenue?year=2026'   # 12 months, Melbourne time
+
+curl -H "Authorization: Bearer <admin accessToken>" http://localhost:5252/api/manager/stock   # every stock record
+curl -X PUT -H "Authorization: Bearer <admin accessToken>" -H 'Content-Type: application/json' -d '{"onHand":10}' \
+  http://localhost:5252/api/manager/stock/22222222-2222-2222-2222-222222222222   # 400 below reserved, 409 if an order changed it meanwhile
 ```
+
+Order emails (`Order.Api/Features/Emails`) go to the customer at checkout ("thank you"), on payment (sent once, from
+the saga's `OrderPaid`) and when the admin ships the order. Each is copied to the shop: `OrderEmail:Cc`, `Bcc` and
+`ReplyTo`, set to `owner@shop.test` in development. Like Identity.Api's emails they are only logged, with the body at Debug.
 
 Pricing (`Order.Api/Domain/OrderTotals.cs`, as in custom-electrical): GST 10% on every order, rounded to the cent;
 shipping AU$14, or AU$20 when any item is large, and free when the subtotal is over AU$300. Stripe charges the total.

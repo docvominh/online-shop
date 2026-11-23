@@ -116,11 +116,12 @@ public sealed class OrderStateMachineTests
         // Assert
         (await InStateAsync(machine => machine.Paid)).PaymentUrl.ShouldBeNull();
         (await PublishedAsync<ConfirmStock>()).Single().ShouldBe(new ConfirmStock(orderId));
+        (await PublishedAsync<OrderPaid>()).Single().ShouldBe(new OrderPaid(orderId));
         (await PublishedAsync<ReleaseStock>()).ShouldBeEmpty();
     }
 
     [TestMethod]
-    public async Task PaymentCompleted_Twice_ShouldConfirmStockOnce()
+    public async Task PaymentCompleted_Twice_ShouldConfirmStockAndAnnouncePaymentOnce()
     {
         // Arrange
         await AwaitPaymentAsync();
@@ -133,6 +134,7 @@ public sealed class OrderStateMachineTests
         // Assert
         (await saga.Consumed.SelectAsync<PaymentCompleted>().Count()).ShouldBe(2);
         (await PublishedAsync<ConfirmStock>()).Count.ShouldBe(1);
+        (await PublishedAsync<OrderPaid>()).Count.ShouldBe(1);
         (await harness.Published.Any<Fault<PaymentCompleted>>()).ShouldBeFalse();
     }
 
@@ -149,6 +151,7 @@ public sealed class OrderStateMachineTests
         (await InStateAsync(machine => machine.Cancelled)).FailureReason.ShouldBe(OrderStateMachine.PaymentNotCompleted);
         (await PublishedAsync<ReleaseStock>()).Single().ShouldBe(new ReleaseStock(orderId));
         (await PublishedAsync<ConfirmStock>()).ShouldBeEmpty();
+        (await PublishedAsync<OrderPaid>()).ShouldBeEmpty();
     }
 
     [TestMethod]

@@ -1,5 +1,10 @@
 <div class="container is-max-widescreen mt-4 mb-4 p-3">
     @if (product(); as product) {
+        @if (product.draft) {
+            <div class="notification is-warning is-light" role="status">
+                <b>Draft preview.</b> Customers can't see this product until it is published, and it can't be added to the cart.
+            </div>
+        }
         <div class="column passdingless has-background-white">
             <div class="columns">
                 <div class="column is-5">
@@ -21,18 +26,20 @@
                         <span class="price">{{ product.price | price }}</span>
                     }
 
-                    <!-- The main action: quantity and a large brand-red button, full width on phones. -->
-                    <div class="buy mt-4">
-                        <div class="quantity">
-                            <button type="button" class="button decrease" (click)="step(-1)" aria-label="Decrease quantity">−</button>
-                            <input class="input" type="number" min="1" [max]="maxQuantity" step="1" [(ngModel)]="quantity" aria-label="Quantity" />
-                            <button type="button" class="button increase" (click)="step(1)" aria-label="Increase quantity">+</button>
+                    <!-- The main action: quantity and a large brand-red button, full width on phones. Checkout refuses drafts. -->
+                    @if (canBuy()) {
+                        <div class="buy mt-4">
+                            <div class="quantity">
+                                <button type="button" class="button decrease" (click)="step(-1)" aria-label="Decrease quantity">−</button>
+                                <input class="input" type="number" min="1" [max]="maxQuantity" step="1" [(ngModel)]="quantity" aria-label="Quantity" />
+                                <button type="button" class="button increase" (click)="step(1)" aria-label="Increase quantity">+</button>
+                            </div>
+                            <button type="button" class="button is-primary add-to-cart" (click)="addToCart()">
+                                <i class="fa-solid fa-cart-shopping mr-2" aria-hidden="true"></i>
+                                Add to cart
+                            </button>
                         </div>
-                        <button type="button" class="button is-primary add-to-cart" (click)="addToCart()">
-                            <i class="fa-solid fa-cart-shopping mr-2" aria-hidden="true"></i>
-                            Add to cart
-                        </button>
-                    </div>
+                    }
                     @if (message(); as message) {
                         <p class="help mt-2" [class.is-success]="message.type === 'success'" [class.is-danger]="message.type === 'danger'" role="status">
                             {{ message.text }}

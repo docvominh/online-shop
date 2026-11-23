@@ -6,6 +6,7 @@ import { ManagerService } from '../../manager.service';
 import { TableState } from '../../table-state';
 import { TableControlsComponent } from '../../table-controls.component';
 import { PricePipe } from '@shop/shared';
+import { environment } from '../../../../../environments/environment';
 
 @Component({
     selector: 'app-product-list',
@@ -20,6 +21,11 @@ export class ProductListComponent {
 
     constructor() {
         this.load();
+    }
+
+    // The product's page in the Store (catalog route product/:url).
+    previewUrl(product: ManagedProduct): string {
+        return `${environment.storeUrl}/product/${encodeURIComponent(product.friendlyUrl)}`;
     }
 
     private async load(): Promise<void> {

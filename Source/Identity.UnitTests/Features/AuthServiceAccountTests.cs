@@ -5,6 +5,8 @@ using Microsoft.AspNetCore.Identity;
 
 using Moq;
 
+using Shared.Web.Email;
+
 using Shouldly;
 
 namespace Identity.UnitTests.Features;
@@ -27,7 +29,10 @@ public sealed class AuthServiceAccountTests
         user.EmailConfirmed.ShouldBeFalse();
         user.DisplayName.ShouldBe("Ann Lee");
         user.CreatedOn.ShouldBe(TestHost.Start);
-        host.Emails.Verify(sender => sender.SendAsync("new@shop.test", "Confirm your email", It.IsAny<string>(), It.IsAny<CancellationToken>()));
+        host.Emails.Verify(sender => sender.SendAsync(
+            It.Is<EmailMessage>(message => message.To == "new@shop.test" && message.Subject == "Confirm your email" && message.Cc.Count == 0),
+            It.IsAny<CancellationToken>()
+        ));
         var (path, query) = host.LastLink();
         path.ShouldBe("/confirm-email");
         query["userId"].ShouldBe(user.Id);

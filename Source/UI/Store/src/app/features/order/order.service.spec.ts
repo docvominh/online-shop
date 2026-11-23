@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { OrderService } from './order.service';
-import { emptyAddress } from './address-form/address-form.component';
+import { emptyAddress } from '@shop/shared';
 
 describe('OrderService', () => {
     let http: HttpTestingController;
@@ -39,13 +39,9 @@ describe('OrderService', () => {
         await expectAsync(orderId).toBeRejected();
     });
 
-    it('loads an order by id, and the countries', async () => {
+    it('loads an order by id', async () => {
         const order = service.order('o1');
         http.expectOne('/api/orders/o1').flush({ orderId: 'o1' });
         expect((await order).orderId).toBe('o1');
-
-        const countries = service.countries();
-        http.expectOne('/api/countries').flush([{ code: 'AU' }]);
-        expect((await countries)[0].code).toBe('AU');
     });
 });

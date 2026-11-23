@@ -1,0 +1,92 @@
+<h1 class="title is-4">Order</h1>
+<form class="field has-addons" (submit)="$event.preventDefault(); load()">
+    <div class="control is-expanded order-search">
+        <input
+            class="input"
+            type="search"
+            placeholder="Order number, customer, email, phone, address"
+            aria-label="Search orders"
+            [value]="search()"
+            (input)="search.set($any($event.target).value)"
+        />
+    </div>
+    <div class="control">
+        <button type="submit" class="button is-warning has-text-white">
+            <span class="icon is-small"><i class="fa-solid fa-search"></i></span>
+            <span>Search</span>
+        </button>
+    </div>
+</form>
+@if (!searched()) {
+    <p class="mb-2">Last <b>100</b> orders</p>
+}
+@if (error() && !deleting()) {
+    <p class="help is-danger" role="alert">{{ error() }}</p>
+}
+<table class="table is-bordered is-striped">
+    <thead>
+        <tr>
+            <th>Number</th>
+            <th>Date</th>
+            <th>Customer</th>
+            <th>Product</th>
+            <th>Total</th>
+            <th>Action</th>
+        </tr>
+    </thead>
+    <tbody>
+        @for (order of orders(); track order.orderNumber) {
+            <tr>
+                <td>{{ order.orderNumber }}</td>
+                <td>{{ order.createdOn | date: 'dd/MM/yyyy HH:mm' }}</td>
+                <td>
+                    <p class="has-text-weight-bold">{{ order.customerName }}</p>
+                    <p>{{ order.email }}</p>
+                    <p>{{ order.shippingAddress }}</p>
+                    <span class="tag" [class]="statusClass(order.status)">{{ order.status }}</span>
+                </td>
+                <td>
+                    @for (item of order.items; track $index) {
+                        <span class="is-block">x{{ item.quantity }} {{ item.name }}</span>
+                    }
+                </td>
+                <td>{{ order.total | price }}</td>
+                <td class="actions">
+                    <a [href]="storeUrl + '/order/' + order.orderId" target="_blank" rel="noopener" title="Customer's page"
+                        ><i class="fa-regular fa-eye"></i
+                    ></a>
+                    <a [routerLink]="['/orders', order.orderNumber]" title="Edit"><i class="fa-regular fa-pen-to-square"></i></a>
+                    <a title="Delete" (click)="askDelete(order)"><i class="fa-regular fa-trash-can"></i></a>
+                </td>
+            </tr>
+        } @empty {
+            <tr>
+                <td colspan="6">No orders.</td>
+            </tr>
+        }
+    </tbody>
+</table>
+
+@if (deleting(); as order) {
+    <div class="modal is-active">
+        <div class="modal-background" (click)="closeDelete()"></div>
+        <div class="modal-card">
+            <header class="modal-card-head">
+                <p class="modal-card-title">Delete order {{ order.orderNumber }}</p>
+                <button type="button" class="delete" aria-label="close" (click)="closeDelete()"></button>
+            </header>
+            <section class="modal-card-body">
+                <p>{{ order.customerName }}</p>
+                <p>{{ order.shippingAddress }}</p>
+                <p class="mt-3 has-text-grey">The order is hidden from this list; the customer's link keeps working.</p>
+                @if (error()) {
+                    <p class="help is-danger" role="alert">{{ error() }}</p>
+                }
+            </section>
+            <footer class="modal-card-foot buttons is-right">
+                <button type="button" class="button" [disabled]="busy()" (click)="closeDelete()">Cancel</button>
+                <button type="button" class="button is-danger" [class.is-loading]="busy()" [disabled]="busy()" (click)="confirmDelete()">Delete</button>
+            </footer>
+        </div>
+    </div>
+}

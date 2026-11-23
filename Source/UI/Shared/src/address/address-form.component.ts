@@ -1,21 +1,10 @@
 import { Component, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { CountryOption, ShippingAddress } from '../order.models';
-import { OrderService } from '../order.service';
+import { CountryOption, ShippingAddress } from './address.models';
+import { CountryService } from './country.service';
 
-export const emptyAddress = (): ShippingAddress => ({
-    firstName: '',
-    lastName: '',
-    phone: '',
-    email: '',
-    address: '',
-    location: '',
-    country: 'AU',
-    state: '',
-    postCode: '',
-});
-
-// Shipping address fields for checkout; edits the given object in place. Place it inside the page's <form>.
+// Shipping address fields (Store checkout, Admin order page); edits the given object in place. Place it inside the
+// page's <form>.
 @Component({
     selector: 'app-address-form',
     standalone: true,
@@ -31,7 +20,7 @@ export class AddressFormComponent {
 
     constructor() {
         // Without the list only the country select stays empty; the server still validates the address.
-        inject(OrderService)
+        inject(CountryService)
             .countries()
             .then(countries => this.countries.set(countries))
             .catch(() => undefined);

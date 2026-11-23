@@ -3,13 +3,14 @@ using System.Text;
 using System.Text.Encodings.Web;
 
 using Identity.Api.Domain;
-using Identity.Api.Email;
 using Identity.Api.Features.Keys;
 
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+
+using Shared.Web.Email;
 
 namespace Identity.Api.Features.Auth;
 
@@ -180,7 +181,7 @@ public sealed class AuthService(
     {
         var link = HtmlEncoder.Default.Encode(emailOptions.Value.ClientUrl.TrimEnd('/') + path);
 
-        return email.SendAsync(to, subject, $"{text} <a href='{link}'>clicking here</a>.", cancellationToken);
+        return email.SendAsync(new EmailMessage(to, subject, $"{text} <a href='{link}'>clicking here</a>."), cancellationToken);
     }
 
     private static string Hash(string refreshToken) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(refreshToken)));

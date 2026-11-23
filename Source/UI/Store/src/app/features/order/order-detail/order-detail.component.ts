@@ -5,6 +5,7 @@ import { OrderLinesComponent } from '../order-lines/order-lines.component';
 import { OrderTotalsComponent } from '../order-totals/order-totals.component';
 import { OrderDetail, OrderStatus } from '../order.models';
 import { OrderService } from '../order.service';
+import { trackingUrl } from '@shop/shared';
 
 // Sends the browser to Stripe; wrapped so tests can replace it.
 export const browser = { assign: (url: string) => window.location.assign(url) };
@@ -13,7 +14,7 @@ export const POLL_INTERVAL_MS = 2000;
 // About a minute; the saga normally needs a second or two, the Stripe webhook a few more.
 export const MAX_POLLS = 30;
 
-const FINAL: readonly OrderStatus[] = ['Paid', 'Rejected', 'Cancelled'];
+const FINAL: readonly OrderStatus[] = ['Paid', 'Shipped', 'Done', 'Rejected', 'Cancelled'];
 
 // The order a guest reaches by its link. After checkout (?pay=1) it waits for the payment page and goes straight to
 // Stripe; back from Stripe (?payment=success) it waits for the webhook to mark the order paid.
@@ -37,6 +38,7 @@ export class OrderDetailComponent {
     readonly timedOut = signal(false);
     readonly redirecting = signal(false);
     readonly canPay = computed(() => this.order()?.status === 'AwaitingPayment' && !!this.order()?.paymentUrl);
+    readonly trackingUrl = trackingUrl;
     private polls = 0;
     private timer?: ReturnType<typeof setTimeout>;
 

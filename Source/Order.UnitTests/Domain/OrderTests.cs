@@ -88,4 +88,139 @@ public sealed class OrderTests
         phone.ShouldBe("+61 481 815 959");
         formatted.ShouldBe("1 Main St, Avondale Heights, VIC 3034, Australia");
     }
+
+    private static readonly DateTime Now = new (2026, 3, 1, 0, 0, 0, DateTimeKind.Utc);
+
+    [TestMethod]
+    public void Ship_ShouldRecordTrackingNumber_AndReportFirstShipment()
+    {
+        // Arrange
+        var order = NewOrder();
+
+        // Act
+        var first = order.Ship(" 33ABC ", Now);
+
+        // Assert
+        first.ShouldBeTrue();
+        order.TrackingNumber.ShouldBe("33ABC");
+        order.ShippedOn.ShouldBe(Now);
+    }
+
+    [TestMethod]
+    public void Ship_ShouldOnlyCorrectTrackingNumber_WhenAlreadyShipped()
+    {
+        // Arrange
+        var order = NewOrder();
+        order.Ship("33ABC", Now);
+
+        // Act
+        var first = order.Ship("33XYZ", Now.AddDays(1));
+
+        // Assert
+        first.ShouldBeFalse();
+        order.TrackingNumber.ShouldBe("33XYZ");
+        order.ShippedOn.ShouldBe(Now);
+    }
+
+    [TestMethod]
+    [DataRow("")]
+    [DataRow("  ")]
+    public void Ship_ShouldReject_BlankTrackingNumber(string trackingNumber)
+    {
+        // Arrange
+        var order = NewOrder();
+
+        // Act
+        Action ship = () => order.Ship(trackingNumber, Now);
+
+        // Assert
+        ship.ShouldThrow<ArgumentException>();
+        order.ShippedOn.ShouldBeNull();
+    }
+
+    [TestMethod]
+    public void Ship_ShouldReject_CompletedOrder()
+    {
+        // Arrange
+        var order = NewOrder();
+        order.Ship("33ABC", Now);
+        order.Complete(Now);
+
+        // Act
+        Action ship = () => order.Ship("33XYZ", Now);
+
+        // Assert
+        ship.ShouldThrow<InvalidOperationException>();
+        order.TrackingNumber.ShouldBe("33ABC");
+    }
+
+    [TestMethod]
+    public void Complete_ShouldRecordDate_ForShippedOrder()
+    {
+        // Arrange
+        var order = NewOrder();
+        order.Ship("33ABC", Now);
+
+        // Act
+        order.Complete(Now.AddDays(3));
+
+        // Assert
+        order.CompletedOn.ShouldBe(Now.AddDays(3));
+    }
+
+    [TestMethod]
+    public void Complete_ShouldReject_OrderNotShipped()
+    {
+        // Arrange
+        var order = NewOrder();
+
+        // Act
+        var complete = () => order.Complete(Now);
+
+        // Assert
+        complete.ShouldThrow<InvalidOperationException>();
+        order.CompletedOn.ShouldBeNull();
+    }
+
+    [TestMethod]
+    public void ChangeShippingAddress_ShouldReplaceCustomer_BeforeShipping()
+    {
+        // Arrange
+        var order = NewOrder();
+        var moved = Address(postCode: "3000").ToDomain();
+
+        // Act
+        order.ChangeShippingAddress(moved);
+
+        // Assert
+        order.Customer.ShouldBe(moved);
+    }
+
+    [TestMethod]
+    public void ChangeShippingAddress_ShouldReject_ShippedOrder()
+    {
+        // Arrange
+        var order = NewOrder();
+        order.Ship("33ABC", Now);
+
+        // Act
+        var change = () => order.ChangeShippingAddress(Address(postCode: "3000").ToDomain());
+
+        // Assert
+        change.ShouldThrow<InvalidOperationException>();
+        order.Customer.PostCode.ShouldBe("3034");
+    }
+
+    [TestMethod]
+    public void Delete_ShouldHideOrder()
+    {
+        // Arrange
+        var order = NewOrder();
+
+        // Act
+        order.Delete();
+
+        // Assert
+        order.Deleted.ShouldBeTrue();
+    }
 }

@@ -24,6 +24,9 @@ public class OrderDbContext(DbContextOptions<OrderDbContext> options) : DbContex
                 order.Property(o => o.GstTax).HasPrecision(18, 2);
                 order.Property(o => o.ShippingFee).HasPrecision(18, 2);
                 order.Property(o => o.Total).HasPrecision(18, 2);
+                order.Property(o => o.OrderNumber).UseIdentityByDefaultColumn().HasIdentityOptions(startValue: 1000);
+                order.HasIndex(o => o.OrderNumber).IsUnique();
+                order.Property(o => o.TrackingNumber).HasMaxLength(100);
                 order.OwnsOne(o => o.Customer, customer =>
                     {
                         customer.Property(c => c.FirstName).HasMaxLength(100);

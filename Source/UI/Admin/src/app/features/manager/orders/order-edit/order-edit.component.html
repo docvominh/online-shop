@@ -1,0 +1,134 @@
+<div class="level">
+    <h1 class="title is-4 level-left mb-0">Order {{ orderNumber }}</h1>
+    <a class="button level-right" routerLink="/orders">Back</a>
+</div>
+@if (error()) {
+    <p class="notification is-danger is-light" role="alert">{{ error() }}</p>
+}
+@if (message()) {
+    <p class="notification is-success is-light" role="status">{{ message() }}</p>
+}
+@if (order(); as order) {
+    <div class="columns">
+        <div class="column is-7-desktop">
+            <h3 class="subtitle is-5">Order</h3>
+            <div class="card mb-5">
+                <div class="card-content">
+                    <p class="mb-2">
+                        <span class="tag is-medium" [class]="statusClass(order.status)">{{ order.status }}</span>
+                        @if (order.failureReason) {
+                            <span class="ml-2 has-text-grey">{{ order.failureReason }}</span>
+                        }
+                    </p>
+                    <p>Placed {{ order.createdOn | date: 'dd/MM/yyyy HH:mm' }}</p>
+                    @if (order.shippedOn) {
+                        <p>Shipped {{ order.shippedOn | date: 'dd/MM/yyyy HH:mm' }}</p>
+                    }
+                    @if (order.completedOn) {
+                        <p>Done {{ order.completedOn | date: 'dd/MM/yyyy HH:mm' }}</p>
+                    }
+                    <p class="mt-2">
+                        <a [href]="storeUrl + '/order/' + order.orderId" target="_blank" rel="noopener">Customer's order page</a>
+                    </p>
+                </div>
+            </div>
+
+            @if (canShip()) {
+                <h3 class="subtitle is-5">Shipping</h3>
+                <form class="card mb-5" (ngSubmit)="ship()">
+                    <div class="card-content">
+                        <label class="label" for="trackingNumber">Tracking number</label>
+                        <div class="field has-addons">
+                            <div class="control is-expanded">
+                                <input id="trackingNumber" name="trackingNumber" class="input" maxlength="100" required [(ngModel)]="trackingNumber" />
+                            </div>
+                            @if (order.trackingNumber) {
+                                <div class="control">
+                                    <a class="button is-info is-light" [href]="trackingUrl(order.trackingNumber)" target="_blank" rel="noopener"
+                                        >View tracking</a
+                                    >
+                                </div>
+                            }
+                        </div>
+                        @if (order.status === 'Paid') {
+                            <p class="help">The customer is emailed the tracking number.</p>
+                        }
+                        <div class="buttons is-right mt-3">
+                            <button
+                                type="submit"
+                                class="button is-success"
+                                [class.is-loading]="saving()"
+                                [disabled]="saving() || !trackingNumber.trim() || trackingNumber.trim() === order.trackingNumber"
+                            >
+                                {{ order.status === 'Paid' ? 'Mark shipped' : 'Update tracking' }}
+                            </button>
+                            @if (canComplete()) {
+                                <button type="button" class="button is-link" [disabled]="saving()" (click)="complete()">Mark done</button>
+                            }
+                        </div>
+                    </div>
+                </form>
+            } @else if (order.status === 'Done' && order.trackingNumber) {
+                <p class="mb-5">
+                    Tracking number
+                    <a [href]="trackingUrl(order.trackingNumber)" target="_blank" rel="noopener">{{ order.trackingNumber }}</a>
+                </p>
+            }
+
+            <h3 class="subtitle is-5">Customer</h3>
+            <form class="card mb-5" (ngSubmit)="saveAddress()">
+                <div class="card-content">
+                    @if (addressLocked()) {
+                        <p class="notification is-light">The order has shipped, so the address can't be changed.</p>
+                    }
+                    @if (address) {
+                        <fieldset [disabled]="addressLocked()">
+                            <app-address-form [address]="address" [errors]="fieldErrors()" />
+                        </fieldset>
+                    }
+                    @if (!addressLocked()) {
+                        <div class="buttons is-right">
+                            <button type="submit" class="button is-danger" [class.is-loading]="saving()" [disabled]="saving()">Save address</button>
+                        </div>
+                    }
+                </div>
+            </form>
+        </div>
+
+        <div class="column is-5-desktop">
+            <h3 class="subtitle is-5">Items</h3>
+            <div class="card">
+                <div class="card-content">
+                    <table class="table is-fullwidth">
+                        <tbody>
+                            @for (line of order.items; track line.productId) {
+                                <tr>
+                                    <td>x{{ line.quantity }} {{ line.name }}</td>
+                                    <td class="has-text-right">{{ line.subtotal | price }}</td>
+                                </tr>
+                            }
+                            <tr>
+                                <td>Subtotal</td>
+                                <td class="has-text-right">{{ order.subtotal | price }}</td>
+                            </tr>
+                            <tr>
+                                <td>GST</td>
+                                <td class="has-text-right">{{ order.gstTax | price }}</td>
+                            </tr>
+                            <tr>
+                                <td>Shipping</td>
+                                <td class="has-text-right">{{ order.shippingFee | price }}</td>
+                            </tr>
+                            <tr>
+                                <th>Total</th>
+                                <th class="has-text-right">{{ order.total | price }}</th>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+} @else if (!error()) {
+    <p>Loading...</p>
+}

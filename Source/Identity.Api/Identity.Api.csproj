@@ -18,4 +18,8 @@
         <InternalsVisibleTo Include="Identity.UnitTests" />
     </ItemGroup>
 
+    <ItemGroup>
+        <ProjectReference Include="..\Shared.Web\Shared.Web.csproj" />
+    </ItemGroup>
+
 </Project>

@@ -16,7 +16,9 @@ public sealed record SaveProductRequest(
     [Range(0, 1_000_000)] decimal? PriceDiscounted,
     [Range(0, 1_000_000)] decimal? PricePartner,
     bool Publish,
-    [Required, MinLength(1, ErrorMessage = "Tag is required")] IReadOnlyList<Guid> SelectedTagIds
+    [Required, MinLength(1, ErrorMessage = "Tag is required")] IReadOnlyList<Guid> SelectedTagIds,
+    // Files uploaded while creating the product, linked to it once it is saved.
+    IReadOnlyList<Guid>? FileIds = null
 )
 {
     public ProductDetails ToDetails() =>

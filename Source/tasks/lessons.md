@@ -7,3 +7,10 @@
   own message. Approving a plan that mentions a commit is not that request. Leave changes uncommitted, and use `git mv`
   for moves so the rename shows in the diff. When a plan needs the work split up, say what each commit should contain and
   let the user make it. Creating a branch is fine only when asked.
+
+## Check each setup step before mutating calls against the dev database
+- **Mistake (2026-11-21):** while verifying the order manager, a `$PG` command stored in a variable didn't run under zsh
+  (no word splitting), so the "mark order Paid" setup silently failed and the following admin calls changed and hid a
+  real dev order. I restored it from its sibling rows.
+- **Rule:** use a shell function (`pg() { …; }`), not a command in a variable. Run and check the setup step on its own
+  before any call that writes, and note the original values first so they can be restored exactly.

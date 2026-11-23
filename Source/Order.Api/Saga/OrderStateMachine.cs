@@ -7,7 +7,7 @@ namespace Order.Api.Saga;
 // The checkout saga:
 //   Submitted        ReserveStock sent to Inventory
 //   AwaitingPayment  stock reserved; Payment opens a Stripe Checkout session (expires after 30 minutes)
-//   Paid             reservation turned into a sale
+//   Paid             reservation turned into a sale; OrderPaid published (payment email)
 //   Rejected         not enough stock; nothing to undo
 //   Cancelled        payment failed, expired or could not start; the reservation is released
 public sealed class OrderStateMachine : MassTransitStateMachine<OrderState>
@@ -58,6 +58,7 @@ public sealed class OrderStateMachine : MassTransitStateMachine<OrderState>
             When(PaymentCompleted)
                 .Then(context => context.Saga.PaymentUrl = null)
                 .Publish(context => new ConfirmStock(context.Saga.CorrelationId))
+                .Publish(context => new OrderPaid(context.Saga.CorrelationId))
                 .TransitionTo(Paid),
             When(PaymentFailed)
                 .Then(context => Fail(context.Saga, PaymentNotCompleted))

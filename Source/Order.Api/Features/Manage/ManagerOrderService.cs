@@ -1,0 +1,200 @@
+using MassTransit;
+
+using Microsoft.EntityFrameworkCore;
+
+using Order.Api.Features.Orders;
+using Order.Api.Saga;
+
+namespace Order.Api.Features.Manage;
+
+// The admin's order pages. Every method returns null for an unknown or deleted order and throws
+// InvalidOperationException when the order's status doesn't allow the change.
+public interface IManagerOrderService
+{
+    public const int MaxResults = 100;
+
+    // Newest first, at most MaxResults. Matches the order number, customer name, email, phone or address.
+    public Task<List<ManagedOrderSummary>> SearchAsync(string? search, CancellationToken cancellationToken);
+
+    public Task<ManagedOrder?> GetAsync(int orderNumber, CancellationToken cancellationToken);
+
+    public Task<ManagedOrder?> ChangeShippingAddressAsync(int orderNumber, ShippingAddressRequest address, CancellationToken cancellationToken);
+
+    // Only a paid order ships. The customer is emailed the first time; later calls correct the tracking number.
+    public Task<ManagedOrder?> ShipAsync(int orderNumber, string trackingNumber, CancellationToken cancellationToken);
+
+    public Task<ManagedOrder?> CompleteAsync(int orderNumber, CancellationToken cancellationToken);
+
+    // Hides the order from the admin list. False when there is no such order.
+    public Task<bool> DeleteAsync(int orderNumber, CancellationToken cancellationToken);
+
+    // Paid orders' totals per month of the year (January first), in the business's time zone. Deleted orders count:
+    // the money was received.
+    public Task<decimal[]> RevenueAsync(int year, CancellationToken cancellationToken);
+}
+
+public sealed class ManagerOrderService(OrderDbContext db, IPublishEndpoint publishEndpoint, TimeProvider time) : IManagerOrderService
+{
+    // The business is in Melbourne; an order placed on 1 March at 9am there is March revenue.
+    public static readonly TimeZoneInfo BusinessTimeZone = TimeZoneInfo.FindSystemTimeZoneById("Australia/Melbourne");
+
+    public async Task<List<ManagedOrderSummary>> SearchAsync(string? search, CancellationToken cancellationToken)
+    {
+        var query = db.Orders.AsNoTracking().Where(o => !o.Deleted);
+        var term = search?.Trim().ToLower();
+
+        if (!string.IsNullOrEmpty(term))
+        {
+            var number = int.TryParse(term, out var parsed) ? parsed : -1;
+
+            query = query.Where(o =>
+                o.OrderNumber == number
+                || (o.Customer.FirstName + " " + o.Customer.LastName).ToLower().Contains(term)
+                || o.Customer.Email.ToLower().Contains(term)
+                || o.Customer.Phone.Contains(term)
+                || o.Customer.Address.ToLower().Contains(term)
+                || o.Customer.Location.ToLower().Contains(term)
+                || o.Customer.PostCode.ToLower().Contains(term)
+            );
+        }
+
+        var orders = await query.OrderByDescending(o => o.CreatedOn).Take(IManagerOrderService.MaxResults).ToListAsync(cancellationToken);
+        var ids = orders.Select(o => o.Id).ToList();
+        var states = await db.OrderStates.AsNoTracking().Where(s => ids.Contains(s.CorrelationId)).ToDictionaryAsync(s => s.CorrelationId, cancellationToken);
+
+        return orders.Select(o => new ManagedOrderSummary(
+                    o.OrderNumber,
+                    o.Id,
+                    o.CreatedOn,
+                    OrderStatus.Of(o, states.GetValueOrDefault(o.Id)),
+                    o.Customer.FullName,
+                    o.Customer.Email,
+                    o.Customer.Formatted,
+                    o.Lines.Select(l => new OrderItemSummary(l.Name, l.Quantity)).ToList(),
+                    o.Total
+                )
+            )
+            .ToList();
+    }
+
+    public async Task<ManagedOrder?> GetAsync(int orderNumber, CancellationToken cancellationToken) =>
+        await FindAsync(orderNumber, cancellationToken) is { } order ? await ToManagedAsync(order, cancellationToken) : null;
+
+    public Task<ManagedOrder?> ChangeShippingAddressAsync(int orderNumber, ShippingAddressRequest address, CancellationToken cancellationToken) =>
+        ChangeAsync(orderNumber, (order, _) => order.ChangeShippingAddress(address.ToDomain()), cancellationToken);
+
+    public Task<ManagedOrder?> ShipAsync(int orderNumber, string trackingNumber, CancellationToken cancellationToken) =>
+        ChangeAsync(
+            orderNumber,
+            async (order, state) =>
+            {
+                if (state?.CurrentState != OrderStatus.Paid)
+                {
+                    throw new InvalidOperationException("Only a paid order can be shipped.");
+                }
+
+                if (order.Ship(trackingNumber, time.GetUtcNow().UtcDateTime))
+                {
+                    // Goes to the outbox and is saved with the order, so the email is sent if and only if the order shipped.
+                    await publishEndpoint.Publish(new OrderShipped(order.Id), cancellationToken);
+                }
+            },
+            cancellationToken
+        );
+
+    public Task<ManagedOrder?> CompleteAsync(int orderNumber, CancellationToken cancellationToken) =>
+        ChangeAsync(orderNumber, (order, _) => order.Complete(time.GetUtcNow().UtcDateTime), cancellationToken);
+
+    public async Task<bool> DeleteAsync(int orderNumber, CancellationToken cancellationToken)
+    {
+        if (await FindAsync(orderNumber, cancellationToken) is not { } order)
+        {
+            return false;
+        }
+
+        order.Delete();
+        await db.SaveChangesAsync(cancellationToken);
+
+        return true;
+    }
+
+    public async Task<decimal[]> RevenueAsync(int year, CancellationToken cancellationToken)
+    {
+        // A day either side covers the time zone offset; the exact month is worked out below.
+        var from = new DateTime(year, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddDays(-1);
+        var to = new DateTime(year, 12, 31, 0, 0, 0, DateTimeKind.Utc).AddDays(2);
+
+        var paid = await db.Orders
+            .Where(o => o.CreatedOn >= from
+                && o.CreatedOn < to
+                && db.OrderStates.Any(s => s.CorrelationId == o.Id && s.CurrentState == OrderStatus.Paid))
+            .Select(o => new { o.CreatedOn, o.Total })
+            .ToListAsync(cancellationToken);
+
+        var months = new decimal[12];
+
+        foreach (var order in paid)
+        {
+            var local = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(order.CreatedOn, DateTimeKind.Utc), BusinessTimeZone);
+
+            if (local.Year == year)
+            {
+                months[local.Month - 1] += order.Total;
+            }
+        }
+
+        return months;
+    }
+
+    private async Task<ManagedOrder?> ChangeAsync(int orderNumber, Func<Domain.Order, OrderState?, Task> change, CancellationToken cancellationToken)
+    {
+        if (await FindAsync(orderNumber, cancellationToken) is not { } order)
+        {
+            return null;
+        }
+
+        var state = await StateAsync(order.Id, cancellationToken);
+        await change(order, state);
+        await db.SaveChangesAsync(cancellationToken);
+
+        return ToManaged(order, state);
+    }
+
+    private Task<ManagedOrder?> ChangeAsync(int orderNumber, Action<Domain.Order, OrderState?> change, CancellationToken cancellationToken) =>
+        ChangeAsync(
+            orderNumber,
+            (order, state) =>
+            {
+                change(order, state);
+
+                return Task.CompletedTask;
+            },
+            cancellationToken
+        );
+
+    private Task<Domain.Order?> FindAsync(int orderNumber, CancellationToken cancellationToken) =>
+        db.Orders.FirstOrDefaultAsync(o => o.OrderNumber == orderNumber && !o.Deleted, cancellationToken);
+
+    private Task<OrderState?> StateAsync(Guid orderId, CancellationToken cancellationToken) =>
+        db.OrderStates.AsNoTracking().FirstOrDefaultAsync(s => s.CorrelationId == orderId, cancellationToken);
+
+    private async Task<ManagedOrder> ToManagedAsync(Domain.Order order, CancellationToken cancellationToken) =>
+        ToManaged(order, await StateAsync(order.Id, cancellationToken));
+
+    private static ManagedOrder ToManaged(Domain.Order order, OrderState? state) => new (
+        order.OrderNumber,
+        order.Id,
+        order.CreatedOn,
+        OrderStatus.Of(order, state),
+        state?.FailureReason,
+        order.TrackingNumber,
+        order.ShippedOn,
+        order.CompletedOn,
+        ShippingAddressRequest.From(order.Customer),
+        order.Lines.Select(CartLine.From).ToList(),
+        order.Subtotal,
+        order.GstTax,
+        order.ShippingFee,
+        order.Total
+    );
+}

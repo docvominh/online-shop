@@ -2,6 +2,8 @@ using MassTransit;
 
 using Microsoft.EntityFrameworkCore;
 
+using Product.Api.Features.Files;
+
 using Shared.Contracts;
 
 namespace Product.Api.Features.Manage;
@@ -20,7 +22,8 @@ public interface IProductAdminService
     public Task<Domain.Product?> UpdateAsync(Guid id, SaveProductRequest request, string actor, CancellationToken cancellationToken);
 }
 
-public sealed class ProductAdminService(ProductDbContext db, IPublishEndpoint publishEndpoint, TimeProvider timeProvider) : IProductAdminService
+public sealed class ProductAdminService(ProductDbContext db, IPublishEndpoint publishEndpoint, TimeProvider timeProvider, IFileService files)
+    : IProductAdminService
 {
     public Task<List<Domain.Product>> GetAllAsync(CancellationToken cancellationToken) =>
         db.Products.AsNoTracking().OrderByDescending(p => p.CreatedOn).ToListAsync(cancellationToken);
@@ -34,6 +37,7 @@ public sealed class ProductAdminService(ProductDbContext db, IPublishEndpoint pu
         var product = new Domain.Product(Guid.NewGuid(), request.ToDetails(), tags, actor, timeProvider.GetUtcNow());
 
         db.Products.Add(product);
+        await files.LinkAsync(product.Id, request.FileIds ?? [], cancellationToken);
         await SaveAsync(product, cancellationToken);
 
         return product;

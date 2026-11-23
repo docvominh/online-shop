@@ -15,7 +15,8 @@ public sealed record ProductSummary(
     decimal? PriceDiscounted
 );
 
-// Public product page: description rendered from Markdown.
+// Public product page: description rendered from Markdown. Draft is true only in an admin's preview of an unpublished
+// product.
 public sealed record ProductDetail(
     Guid Id,
     string FriendlyUrl,
@@ -26,7 +27,8 @@ public sealed record ProductDetail(
     decimal Price,
     decimal? PriceDiscounted,
     bool LargeItem,
-    IReadOnlyList<string> Tags
+    IReadOnlyList<string> Tags,
+    bool Draft
 );
 
 public interface ICatalogService
@@ -35,8 +37,8 @@ public interface ICatalogService
     // tag is a tag name, the slug of a category page.
     public Task<List<ProductSummary>> SearchAsync(string? search, string? tag, CancellationToken cancellationToken);
 
-    // Null when the product does not exist or is not published.
-    public Task<ProductDetail?> GetAsync(string friendlyUrl, CancellationToken cancellationToken);
+    // Null when the product does not exist, or is not published and includeDrafts is false.
+    public Task<ProductDetail?> GetAsync(string friendlyUrl, bool includeDrafts, CancellationToken cancellationToken);
 }
 
 public sealed class CatalogService(ProductDbContext db) : ICatalogService
@@ -67,10 +69,11 @@ public sealed class CatalogService(ProductDbContext db) : ICatalogService
             .ToListAsync(cancellationToken);
     }
 
-    public async Task<ProductDetail?> GetAsync(string friendlyUrl, CancellationToken cancellationToken)
+    public async Task<ProductDetail?> GetAsync(string friendlyUrl, bool includeDrafts, CancellationToken cancellationToken)
     {
         var url = friendlyUrl.ToLowerInvariant();
-        var product = await db.Products.AsNoTracking().FirstOrDefaultAsync(p => p.FriendlyUrl == url && p.Published, cancellationToken);
+        var product = await db.Products.AsNoTracking()
+            .FirstOrDefaultAsync(p => p.FriendlyUrl == url && (p.Published || includeDrafts), cancellationToken);
 
         return product is null
             ? null
@@ -84,7 +87,8 @@ public sealed class CatalogService(ProductDbContext db) : ICatalogService
                 product.Price,
                 product.PriceDiscounted,
                 product.ProductSize == Domain.ProductSize.Large,
-                product.Tags.Select(t => t.Name).Order().ToList()
+                product.Tags.Select(t => t.Name).Order().ToList(),
+                !product.Published
             );
     }
 }

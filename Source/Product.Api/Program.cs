@@ -1,7 +1,10 @@
 using System.Text.Json.Serialization;
 
+using Azure.Storage.Blobs;
+
 using Product.Api;
 using Product.Api.Features.Catalog;
+using Product.Api.Features.Files;
 using Product.Api.Features.Manage;
 
 using Shared.Messaging;
@@ -12,17 +15,8 @@ var builder = WebApplication.CreateBuilder(args);
 // Product only publishes (ProductUpdated); it has no consumers yet.
 builder.Services.AddMessaging<ProductDbContext>(builder.Configuration, _ => { });
 
-// Access tokens from Identity.Api. Authority (Identity.Api's URL, where the signing key is published) and audience are
-// read from Authentication:Schemes:Bearer; until they are set, every admin call answers 401.
-builder.Services.AddAuthentication()
-    .AddJwtBearer(options =>
-        {
-            options.MapInboundClaims = false;
-            options.TokenValidationParameters.NameClaimType = "name";
-            options.TokenValidationParameters.RoleClaimType = "roles";
-        }
-    );
-builder.Services.AddAuthorization();
+// Admin calls need an Admin access token from Identity.Api (Authentication:Schemes:Bearer).
+builder.Services.AddAccessTokens();
 
 // Browser origins allowed to call the Api directly, e.g. the Store's dev server (Cors:AllowedOrigins).
 builder.Services.AddConfiguredCors(builder.Configuration);
@@ -31,6 +25,12 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<ICatalogService, CatalogService>();
 builder.Services.AddScoped<IProductAdminService, ProductAdminService>();
 builder.Services.AddScoped<ITagAdminService, TagAdminService>();
+
+// Product images in Blob storage (ConnectionStrings:BlobStorage; azurite locally), served from Storage:PublicUrl.
+builder.Services.AddSingleton(_ => new BlobServiceClient(builder.Configuration.GetConnectionString("BlobStorage")));
+builder.Services.AddSingleton<IFileStorage, BlobFileStorage>();
+builder.Services.Configure<StorageOptions>(builder.Configuration.GetSection(StorageOptions.Section));
+builder.Services.AddScoped<IFileService, FileService>();
 
 builder.Services.AddControllers()
     .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));

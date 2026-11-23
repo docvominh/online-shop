@@ -1,14 +1,11 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
+using Shared.Web;
+
 namespace Product.Api.Features.Manage;
 
-// Admin pages of the store. The Admin role comes from the access token (Entra app role, `roles` claim).
-public static class Roles
-{
-    public const string Admin = "Admin";
-}
-
+// Admin pages of the store. The Admin role comes from the access token (`roles` claim).
 [ApiController]
 [Route("api/manager/products")]
 [Produces("application/json")]

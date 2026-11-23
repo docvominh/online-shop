@@ -132,6 +132,19 @@ public sealed class StockServiceTests
     }
 
     [TestMethod]
+    public async Task GetAllAsync_ShouldReturnEveryStockRecord()
+    {
+        // Arrange
+        await sut.ReserveAsync(orderId, [new StockLine(Cable, 2)], CancellationToken.None);
+
+        // Act
+        var items = await sut.GetAllAsync(CancellationToken.None);
+
+        // Assert
+        items.Select(i => (i.ProductId, i.OnHand, i.Reserved)).ShouldBe([(Cable, 5, 2), (Switch, 1, 0)], ignoreOrder: true);
+    }
+
+    [TestMethod]
     public async Task SetOnHandAsync_ShouldCreateStockRecord_ForNewProduct()
     {
         // Arrange

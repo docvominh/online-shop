@@ -4,7 +4,6 @@ using System.Text.RegularExpressions;
 
 using Identity.Api;
 using Identity.Api.Domain;
-using Identity.Api.Email;
 using Identity.Api.Features.Auth;
 using Identity.Api.Features.Keys;
 
@@ -14,6 +13,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
+
+using Shared.Web.Email;
 
 using Shouldly;
 
@@ -83,7 +84,7 @@ internal sealed partial class TestHost : IDisposable
     // The link of the last email sent, as the store receives it: path and decoded query values.
     public (string Path, Dictionary<string, string> Query) LastLink()
     {
-        var html = (string)Emails.Invocations.Last().Arguments[2]!;
+        var html = ((EmailMessage)Emails.Invocations.Last().Arguments[0]).Html;
         var href = WebUtility.HtmlDecode(LinkPattern().Match(html).Groups[1].Value);
         Uri uri = new (href);
 

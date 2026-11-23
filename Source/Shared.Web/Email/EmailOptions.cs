@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 
-namespace Identity.Api.Email;
+namespace Shared.Web.Email;
 
 public sealed class EmailOptions
 {

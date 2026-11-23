@@ -33,6 +33,7 @@
                     @if (fieldErrors()['productImage']) {
                         <p class="help is-danger">{{ fieldErrors()['productImage'] }}</p>
                     }
+                    <p class="help">Upload on the right, then paste the image's URL here; the first upload fills it in.</p>
                     @if (product.productImage) {
                         <img class="image-preview" [src]="product.productImage" alt="" />
                     }
@@ -89,6 +90,9 @@
                     <label class="radio"><input type="radio" name="publish" [value]="false" [(ngModel)]="product.publish" /> No</label>
                     <label class="radio"><input type="radio" name="publish" [value]="true" [(ngModel)]="product.publish" /> Yes</label>
                 </div>
+            </div>
+            <div class="column is-4">
+                <app-attachments [productId]="id" (filesChange)="attachmentsChanged($event)" />
             </div>
         </div>
         <app-markdown-editor name="description" [(ngModel)]="product.description" />

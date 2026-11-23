@@ -12,6 +12,8 @@ public class ProductDbContext(DbContextOptions<ProductDbContext> options) : DbCo
 
     public DbSet<Tag> Tags => Set<Tag>();
 
+    public DbSet<ProductFile> ProductFiles => Set<ProductFile>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<Domain.Product>(product =>
@@ -46,6 +48,16 @@ public class ProductDbContext(DbContextOptions<ProductDbContext> options) : DbCo
                 tag.Property(t => t.Name).HasMaxLength(50);
                 tag.Property(t => t.Description).HasMaxLength(500);
                 tag.Property(t => t.Path).HasMaxLength(200);
+            }
+        );
+
+        modelBuilder.Entity<ProductFile>(file =>
+            {
+                file.HasIndex(f => f.ProductId);
+                file.Property(f => f.Name).HasMaxLength(255);
+                file.Property(f => f.BlobName).HasMaxLength(300);
+                file.Property(f => f.Url).HasMaxLength(500);
+                file.Property(f => f.ContentType).HasMaxLength(100);
             }
         );
 
