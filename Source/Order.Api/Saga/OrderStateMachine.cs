@@ -22,9 +22,10 @@ public sealed class OrderStateMachine : MassTransitStateMachine<OrderState>
 
     public const string CancelledByShop = "Cancelled by the shop.";
 
-    public OrderStateMachine()
+    public OrderStateMachine(ILogger<OrderStateMachine> logger)
     {
         InstanceState(order => order.CurrentState);
+        ConnectStateObserver(new OrderStateLogger(logger));
 
         Event(() => OrderSubmitted, e => e.CorrelateById(context => context.Message.OrderId));
         Event(() => StockReserved, e => e.CorrelateById(context => context.Message.OrderId));

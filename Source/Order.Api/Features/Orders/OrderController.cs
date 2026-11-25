@@ -1,10 +1,13 @@
 using Microsoft.AspNetCore.Mvc;
 
+using Shared.Observability;
+
 namespace Order.Api.Features.Orders;
 
 [ApiController]
 [Route("api/orders")]
 [Produces("application/json")]
+[CorrelationScope]
 public class OrderController(IOrderService orderService) : ControllerBase
 {
     // Prices the cart for the cart page; nothing is saved.
@@ -31,11 +34,17 @@ public class OrderController(IOrderService orderService) : ControllerBase
         }
     }
 
-    // Accepted: the Stripe Checkout page's URL appears on the order (GET) a moment later.
+    // Accepted: the Stripe Checkout page's URL appears on the order (GET) a moment later. 409 when the order isn't
+    // awaiting payment.
     [HttpPost("{orderId:guid}/pay-by-card")]
     [ProducesResponseType(StatusCodes.Status202Accepted)]
     public async Task<IActionResult> PayByCard(Guid orderId, CancellationToken cancellationToken) =>
-        await orderService.PayByCardAsync(orderId, cancellationToken) ? Accepted() : NotFound();
+        await orderService.PayByCardAsync(orderId, cancellationToken) switch
+        {
+            PayByCardResult.Requested => Accepted(),
+            PayByCardResult.NotFound => NotFound(),
+            _ => Problem("This order isn't waiting for payment.", statusCode: StatusCodes.Status409Conflict)
+        };
 
     [HttpGet("{orderId:guid}")]
     public async Task<ActionResult<OrderResponse>> Get(Guid orderId, CancellationToken cancellationToken) =>

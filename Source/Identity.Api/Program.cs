@@ -6,10 +6,13 @@ using Identity.Api.Features.Auth;
 using Identity.Api.Features.Keys;
 
 using Shared.Database;
-
+using Shared.Observability;
 using Shared.Web.Email;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// Logs also go to Loki when OpenTelemetry:LogsEndpoint is set (compose.yaml), tagged per order purchase.
+builder.AddObservability();
 
 builder.Services.AddDatabase<UserDbContext>(builder.Configuration);
 builder.Services.AddUserStore();

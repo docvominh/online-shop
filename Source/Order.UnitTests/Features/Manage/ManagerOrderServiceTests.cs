@@ -1,6 +1,7 @@
 using MassTransit;
 
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
 
 using Moq;
 
@@ -30,7 +31,7 @@ public sealed class ManagerOrderServiceTests
     public void SetUp()
     {
         time.Setup(t => t.GetUtcNow()).Returns(Now);
-        sut = new ManagerOrderService(db, publishEndpoint.Object, time.Object);
+        sut = new ManagerOrderService(db, publishEndpoint.Object, time.Object, NullLogger<ManagerOrderService>.Instance);
     }
 
     [TestMethod]

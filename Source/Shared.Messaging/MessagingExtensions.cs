@@ -16,8 +16,8 @@ public static class MessagingExtensions
     public static IServiceCollection AddMessaging<TDbContext>(
         this IServiceCollection services,
         IConfiguration configuration,
-        Action<IBusRegistrationConfigurator> configure
-    ) where TDbContext : DbContext
+        Action<IBusRegistrationConfigurator> configure)
+        where TDbContext : DbContext
     {
         services.AddMassTransit(bus =>
             {
@@ -47,6 +47,7 @@ public static class MessagingExtensions
                     bus.UsingAzureServiceBus((context, azure) =>
                         {
                             azure.Host(serviceBus);
+                            UseOrderCorrelation(azure, context);
                             azure.ConfigureEndpoints(context);
                         }
                     );
@@ -55,9 +56,11 @@ public static class MessagingExtensions
                 {
                     bus.UsingRabbitMq((context, rabbit) =>
                         {
-                            rabbit.Host(new Uri(configuration.GetConnectionString("RabbitMq")
-                                                ?? throw new InvalidOperationException(
-                                                    "Set ConnectionStrings:ServiceBus (Azure) or ConnectionStrings:RabbitMq.")));
+                            var connectionString = configuration.GetConnectionString("RabbitMQ")
+                                                   ?? throw new InvalidOperationException(
+                                                       "Set ConnectionStrings:ServiceBus (Azure) or ConnectionStrings:RabbitMq.");
+                            rabbit.Host(new Uri(connectionString));
+                            UseOrderCorrelation(rabbit, context);
                             rabbit.ConfigureEndpoints(context);
                         }
                     );
@@ -66,5 +69,14 @@ public static class MessagingExtensions
         );
 
         return services;
+    }
+
+    // Every message about an order carries its id as CorrelationId, and logs written while one is consumed are tagged
+    // with it (OrderCorrelationFilters).
+    public static void UseOrderCorrelation(IBusFactoryConfigurator bus, IRegistrationContext context)
+    {
+        bus.UseConsumeFilter(typeof(OrderCorrelationConsumeFilter<>), context);
+        bus.UsePublishFilter(typeof(OrderCorrelationPublishFilter<>), context);
+        bus.UseSendFilter(typeof(OrderCorrelationPublishFilter<>), context);
     }
 }

@@ -26,7 +26,9 @@ public sealed class OrderEmails(IEmailSender sender, IOptions<EmailOptions> emai
             $"{order.Customer.FirstName}, thank you for your order {order.OrderNumber}",
             "We have received your order. Pay by card or bank transfer from your order page; your items stay reserved until "
             + "we receive your payment, and we'll email you once it's through.",
-            cancellationToken
+            cancellationToken,
+            // The customer's name stays out of the logs.
+            logSubject: $"Thank you for your order {order.OrderNumber}"
         );
 
     public Task SendPaymentReceivedAsync(Domain.Order order, CancellationToken cancellationToken) =>
@@ -45,8 +47,9 @@ public sealed class OrderEmails(IEmailSender sender, IOptions<EmailOptions> emai
             cancellationToken
         );
 
-    // `message` is HTML; everything taken from the order is encoded here.
-    private Task SendAsync(Domain.Order order, string subject, string message, CancellationToken cancellationToken)
+    // `message` is HTML; everything taken from the order is encoded here. logSubject replaces a subject with personal data
+    // in the logs.
+    private Task SendAsync(Domain.Order order, string subject, string message, CancellationToken cancellationToken, string? logSubject = null)
     {
         var orderUrl = $"{email.Value.ClientUrl.TrimEnd('/')}/order/{order.Id}";
         var body = new StringBuilder()
@@ -69,7 +72,10 @@ public sealed class OrderEmails(IEmailSender sender, IOptions<EmailOptions> emai
         var options = copies.Value;
 
         return sender.SendAsync(
-            new EmailMessage(order.Customer.Email, subject, body.ToString()) { Cc = options.Cc, Bcc = options.Bcc, ReplyTo = options.ReplyTo },
+            new EmailMessage(order.Customer.Email, subject, body.ToString())
+            {
+                Cc = options.Cc, Bcc = options.Bcc, ReplyTo = options.ReplyTo, LogSubject = logSubject
+            },
             cancellationToken
         );
     }

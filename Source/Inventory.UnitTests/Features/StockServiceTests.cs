@@ -5,6 +5,7 @@ using Inventory.Api.Features.Stock;
 using MassTransit;
 
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 
 using Moq;
@@ -35,7 +36,7 @@ public sealed class StockServiceTests
         publishEndpoint
             .Setup(p => p.Publish(It.IsAny<StockChanged>(), It.IsAny<CancellationToken>()))
             .Callback<StockChanged, CancellationToken>((message, _) => published.Add(message));
-        sut = new StockService(db, publishEndpoint.Object, new FakeTimeProvider(Now));
+        sut = new StockService(db, publishEndpoint.Object, new FakeTimeProvider(Now), NullLogger<StockService>.Instance);
     }
 
     [TestMethod]

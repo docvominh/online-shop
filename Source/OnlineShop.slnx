@@ -28,6 +28,7 @@
     <Project Path="Shared.Contracts/Shared.Contracts.csproj" />
     <Project Path="Shared.Database/Shared.Database.csproj" />
     <Project Path="Shared.Messaging/Shared.Messaging.csproj" />
+    <Project Path="Shared.Observability/Shared.Observability.csproj" />
     <Project Path="Shared.UnitTests/Shared.UnitTests.csproj" />
     <Project Path="Shared.Web/Shared.Web.csproj" />
     <Project Path="TestPlatform/TestPlatform.csproj" />

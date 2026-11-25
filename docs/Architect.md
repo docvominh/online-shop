@@ -83,7 +83,10 @@ Admin deletes the order ──CancelOrder──▶ saga (always; a Paid, Rejecte
 - **Database per service** (separate DBs, or separate schemas to start).
 - **Transactional outbox** so the DB write and message publish are atomic.
 - **Idempotent consumers**: dedupe by message ID; Stripe idempotency keys; store processed webhook event IDs.
-- **Correlation ID = OrderId** on every message; distributed tracing via OpenTelemetry → Application Insights.
+- **Correlation ID = OrderId** for a whole purchase: every message about an order implements `IOrderMessage` and
+  carries it in MassTransit's `CorrelationId` header, and every log line about the order, in every service, carries it as
+  `CorrelationId` (a log scope opened by the consume filter and by the order endpoints). Logs go to Loki with
+  OpenTelemetry (Grafana dashboard "Order purchase"); Application Insights in Azure later.
 - Retries with backoff + dead-letter queues.
 
 ## Technology

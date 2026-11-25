@@ -44,6 +44,7 @@ public sealed class OrderEmailsTests
         var email = sent.ShouldHaveSingleItem();
         email.To.ShouldBe("a@shop.test");
         email.Subject.ShouldBe("Ann, thank you for your order 1042");
+        email.LogSubject.ShouldBe("Thank you for your order 1042");
         email.Cc.ShouldBe(["owner@shop.test"]);
         email.Bcc.ShouldBe(["archive@shop.test"]);
         email.ReplyTo.ShouldBe("owner@shop.test");
@@ -64,6 +65,7 @@ public sealed class OrderEmailsTests
         // Assert
         var email = sent.ShouldHaveSingleItem();
         email.Subject.ShouldBe("Payment confirmation for order 1042");
+        email.LogSubject.ShouldBeNull();
         email.Html.ShouldContain("We have received your payment");
         email.Cc.ShouldBe(["owner@shop.test"]);
     }

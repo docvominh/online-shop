@@ -6,6 +6,7 @@ using Order.Api.Features.Orders;
 using Order.Api.Saga;
 
 using Shared.Contracts;
+using Shared.Observability;
 
 namespace Order.Api.Features.Manage;
 
@@ -41,7 +42,12 @@ public interface IManagerOrderService
     public Task<decimal[]> RevenueAsync(int year, CancellationToken cancellationToken);
 }
 
-public sealed class ManagerOrderService(OrderDbContext db, IPublishEndpoint publishEndpoint, TimeProvider time) : IManagerOrderService
+public sealed class ManagerOrderService(
+    OrderDbContext db,
+    IPublishEndpoint publishEndpoint,
+    TimeProvider time,
+    ILogger<ManagerOrderService> logger
+) : IManagerOrderService
 {
     // The business is in Melbourne; an order placed on 1 March at 9am there is March revenue.
     public static readonly TimeZoneInfo BusinessTimeZone = TimeZoneInfo.FindSystemTimeZoneById("Australia/Melbourne");
@@ -107,13 +113,27 @@ public sealed class ManagerOrderService(OrderDbContext db, IPublishEndpoint publ
                     // is emailed if and only if the order shipped, once.
                     await publishEndpoint.Publish(new ConfirmStock(order.Id), cancellationToken);
                     await publishEndpoint.Publish(new OrderShipped(order.Id), cancellationToken);
+                    logger.LogInformation("Order {OrderNumber} shipped by the admin, tracking {TrackingNumber}", order.OrderNumber, order.TrackingNumber);
                 }
             },
             cancellationToken
         );
 
     public Task<ManagedOrder?> CompleteAsync(int orderNumber, CancellationToken cancellationToken) =>
-        ChangeAsync(orderNumber, (order, _) => order.Complete(time.GetUtcNow().UtcDateTime), cancellationToken);
+        ChangeAsync(
+            orderNumber,
+            (order, _) =>
+            {
+                var alreadyDone = order.CompletedOn is not null;
+                order.Complete(time.GetUtcNow().UtcDateTime);
+
+                if (!alreadyDone)
+                {
+                    logger.LogInformation("Order {OrderNumber} marked done by the admin", order.OrderNumber);
+                }
+            },
+            cancellationToken
+        );
 
     public Task<ManagedOrder?> MarkPaidAsync(int orderNumber, CancellationToken cancellationToken) =>
         ChangeAsync(
@@ -126,6 +146,7 @@ public sealed class ManagerOrderService(OrderDbContext db, IPublishEndpoint publ
                 }
 
                 await publishEndpoint.Publish(new MarkOrderPaid(order.Id), cancellationToken);
+                logger.LogInformation("Order {OrderNumber} marked paid by the admin (bank transfer)", order.OrderNumber);
             },
             cancellationToken
         );
@@ -137,6 +158,7 @@ public sealed class ManagerOrderService(OrderDbContext db, IPublishEndpoint publ
             return false;
         }
 
+        using var scope = logger.BeginCorrelationScope(order.Id);
         order.Delete();
         // Saved with the order through the outbox; the saga decides whether there is anything to cancel.
         await publishEndpoint.Publish(new CancelOrder(order.Id), cancellationToken);
@@ -144,6 +166,11 @@ public sealed class ManagerOrderService(OrderDbContext db, IPublishEndpoint publ
         if (order.ShippedOn is null && (await StateAsync(order.Id, cancellationToken))?.CurrentState == OrderStatus.Paid)
         {
             await publishEndpoint.Publish(new ReleaseStock(order.Id), cancellationToken);
+            logger.LogInformation("Order {OrderNumber} deleted by the admin before shipping: its stock is released", order.OrderNumber);
+        }
+        else
+        {
+            logger.LogInformation("Order {OrderNumber} deleted by the admin", order.OrderNumber);
         }
 
         await db.SaveChangesAsync(cancellationToken);
@@ -186,6 +213,7 @@ public sealed class ManagerOrderService(OrderDbContext db, IPublishEndpoint publ
             return null;
         }
 
+        using var scope = logger.BeginCorrelationScope(order.Id);
         var state = await StateAsync(order.Id, cancellationToken);
         await change(order, state);
         await db.SaveChangesAsync(cancellationToken);

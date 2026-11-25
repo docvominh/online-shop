@@ -9,9 +9,13 @@ using Product.Api.Features.Manage;
 
 using Shared.Database;
 using Shared.Messaging;
+using Shared.Observability;
 using Shared.Web;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// Logs also go to Loki when OpenTelemetry:LogsEndpoint is set (compose.yaml), tagged per order purchase.
+builder.AddObservability();
 
 builder.Services.AddDatabase<ProductDbContext>(builder.Configuration);
 // Product publishes ProductUpdated and keeps a copy of Inventory's stock for the store (StockChanged).

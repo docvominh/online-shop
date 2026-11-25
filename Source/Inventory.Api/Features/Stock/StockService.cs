@@ -28,7 +28,12 @@ public interface IStockService
 
 // Every change to a product's available units publishes StockChanged. The publish goes to the outbox and is saved with
 // the change, from the admin's page (bus outbox) and from the saga's commands (consumer outbox) alike.
-public sealed class StockService(InventoryDbContext db, IPublishEndpoint publishEndpoint, TimeProvider timeProvider) : IStockService
+public sealed class StockService(
+    InventoryDbContext db,
+    IPublishEndpoint publishEndpoint,
+    TimeProvider timeProvider,
+    ILogger<StockService> logger
+) : IStockService
 {
     public async Task<string?> ReserveAsync(Guid orderId, IReadOnlyList<StockLine> lines, CancellationToken cancellationToken)
     {
@@ -45,6 +50,8 @@ public sealed class StockService(InventoryDbContext db, IPublishEndpoint publish
 
         if (shortLine is not null)
         {
+            logger.LogInformation("Stock not reserved: product {ProductId} has too few units for {Quantity}", shortLine.ProductId, shortLine.Quantity);
+
             return $"Not enough stock for product {shortLine.ProductId}.";
         }
 
@@ -56,16 +63,17 @@ public sealed class StockService(InventoryDbContext db, IPublishEndpoint publish
 
         await PublishAsync(items.Values, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
+        logger.LogInformation("Stock reserved: {Units} unit(s) of {Products} product(s)", lines.Sum(l => l.Quantity), lines.Count);
 
         return null;
     }
 
     // Reserved units leave on hand too, so what's available doesn't change: nothing to publish.
     public Task ConfirmAsync(Guid orderId, CancellationToken cancellationToken) =>
-        SettleAsync(orderId, (item, quantity) => item.Commit(quantity), false, cancellationToken);
+        SettleAsync(orderId, (item, quantity) => item.Commit(quantity), false, "left the warehouse", cancellationToken);
 
     public Task ReleaseAsync(Guid orderId, CancellationToken cancellationToken) =>
-        SettleAsync(orderId, (item, quantity) => item.Release(quantity), true, cancellationToken);
+        SettleAsync(orderId, (item, quantity) => item.Release(quantity), true, "released", cancellationToken);
 
     public Task<List<StockItem>> GetAllAsync(CancellationToken cancellationToken) => db.StockItems.AsNoTracking().ToListAsync(cancellationToken);
 
@@ -92,7 +100,7 @@ public sealed class StockService(InventoryDbContext db, IPublishEndpoint publish
         return item;
     }
 
-    private async Task SettleAsync(Guid orderId, Action<StockItem, int> apply, bool availableChanges, CancellationToken cancellationToken)
+    private async Task SettleAsync(Guid orderId, Action<StockItem, int> apply, bool availableChanges, string done, CancellationToken cancellationToken)
     {
         var reservations = await db.Reservations.Where(r => r.OrderId == orderId).ToListAsync(cancellationToken);
         var items = await FindItemsAsync(reservations.Select(r => r.ProductId), cancellationToken);
@@ -110,6 +118,7 @@ public sealed class StockService(InventoryDbContext db, IPublishEndpoint publish
         }
 
         await db.SaveChangesAsync(cancellationToken);
+        logger.LogInformation("Reserved stock {Done}: {Units} unit(s)", done, reservations.Sum(r => r.Quantity));
     }
 
     private async Task PublishAsync(IEnumerable<StockItem> items, CancellationToken cancellationToken)

@@ -60,19 +60,35 @@ public sealed class OrderControllerTests
     }
 
     [TestMethod]
-    [DataRow(true, typeof(AcceptedResult))]
-    [DataRow(false, typeof(NotFoundResult))]
-    public async Task PayByCard_ShouldAccept_OrNotFindTheOrder(bool found, Type expected)
+    [DataRow(PayByCardResult.Requested, typeof(AcceptedResult))]
+    [DataRow(PayByCardResult.NotFound, typeof(NotFoundResult))]
+    public async Task PayByCard_ShouldAccept_OrNotFindTheOrder(PayByCardResult outcome, Type expected)
     {
         // Arrange
         var orderId = Guid.NewGuid();
-        orderService.Setup(s => s.PayByCardAsync(orderId, It.IsAny<CancellationToken>())).ReturnsAsync(found);
+        orderService.Setup(s => s.PayByCardAsync(orderId, It.IsAny<CancellationToken>())).ReturnsAsync(outcome);
 
         // Act
         var result = await sut.PayByCard(orderId, CancellationToken.None);
 
         // Assert
         result.ShouldBeOfType(expected);
+    }
+
+    [TestMethod]
+    public async Task PayByCard_ShouldReturnConflict_WhenTheOrderIsNotAwaitingPayment()
+    {
+        // Arrange
+        var orderId = Guid.NewGuid();
+        orderService.Setup(s => s.PayByCardAsync(orderId, It.IsAny<CancellationToken>())).ReturnsAsync(PayByCardResult.NotAwaitingPayment);
+
+        // Act
+        var result = await sut.PayByCard(orderId, CancellationToken.None);
+
+        // Assert
+        var conflict = result.ShouldBeOfType<ObjectResult>();
+        conflict.StatusCode.ShouldBe(StatusCodes.Status409Conflict);
+        conflict.Value.ShouldBeOfType<ProblemDetails>().Detail.ShouldBe("This order isn't waiting for payment.");
     }
 
     public static IEnumerable<object[]> CartProblems => [[new UnavailableProductsException()], [new OutOfStockException(["Switch"])]];

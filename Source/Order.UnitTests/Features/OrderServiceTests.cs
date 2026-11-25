@@ -1,6 +1,7 @@
 using MassTransit;
 
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
 
 using Moq;
 
@@ -33,7 +34,7 @@ public sealed class OrderServiceTests
         db.Products.AddRange(NewProduct(Cable, "Cable", 25m), NewProduct(Switch, "Switch", 12.5m), NewProduct(Retired, "Old", 5m, published: false));
         db.Stocks.AddRange(new ProductStock(Cable, 10, DateTimeOffset.UtcNow), new ProductStock(Switch, 3, DateTimeOffset.UtcNow));
         await db.SaveChangesAsync();
-        sut = new OrderService(db, publishEndpoint.Object);
+        sut = new OrderService(db, publishEndpoint.Object, NullLogger<OrderService>.Instance);
     }
 
     [TestMethod]
@@ -210,32 +211,66 @@ public sealed class OrderServiceTests
     }
 
     [TestMethod]
-    public async Task PayByCardAsync_ShouldAskTheSagaForACardSession()
+    public async Task PayByCardAsync_ShouldAskTheSagaForACardSession_WhileAwaitingPayment()
     {
         // Arrange
-        var orderId = await sut.CheckoutAsync(new CheckoutRequest([new CartItem(Cable, 1)], Address()), CancellationToken.None);
-        publishEndpoint.Invocations.Clear();
+        var orderId = await CheckoutInStateAsync("AwaitingPayment");
 
         // Act
-        var found = await sut.PayByCardAsync(orderId, CancellationToken.None);
+        var result = await sut.PayByCardAsync(orderId, CancellationToken.None);
 
         // Assert
-        found.ShouldBeTrue();
+        result.ShouldBe(PayByCardResult.Requested);
         publishEndpoint.Verify(p => p.Publish(new PayByCard(orderId), It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [TestMethod]
-    public async Task PayByCardAsync_ShouldReturnFalse_ForUnknownOrder()
+    [DataRow(null)]
+    [DataRow("Submitted")]
+    [DataRow("Cancelling")]
+    [DataRow("Paid")]
+    [DataRow("Cancelled")]
+    public async Task PayByCardAsync_ShouldRefuse_AnOrderNotAwaitingPayment(string? state)
+    {
+        // Arrange
+        var orderId = await CheckoutInStateAsync(state);
+
+        // Act
+        var result = await sut.PayByCardAsync(orderId, CancellationToken.None);
+
+        // Assert
+        result.ShouldBe(PayByCardResult.NotAwaitingPayment);
+        publishEndpoint.VerifyNoOtherCalls();
+    }
+
+    [TestMethod]
+    public async Task PayByCardAsync_ShouldNotFind_AnUnknownOrder()
     {
         // Arrange
         var orderId = Guid.NewGuid();
 
         // Act
-        var found = await sut.PayByCardAsync(orderId, CancellationToken.None);
+        var result = await sut.PayByCardAsync(orderId, CancellationToken.None);
 
         // Assert
-        found.ShouldBeFalse();
+        result.ShouldBe(PayByCardResult.NotFound);
         publishEndpoint.VerifyNoOtherCalls();
+    }
+
+    // A placed order whose saga is in the given state (none yet when null).
+    private async Task<Guid> CheckoutInStateAsync(string? state)
+    {
+        var orderId = await sut.CheckoutAsync(new CheckoutRequest([new CartItem(Cable, 1)], Address()), CancellationToken.None);
+
+        if (state is not null)
+        {
+            db.OrderStates.Add(new OrderState { CorrelationId = orderId, CurrentState = state, CustomerEmail = "a@shop.test", Total = 41.5m });
+            await db.SaveChangesAsync();
+        }
+
+        publishEndpoint.Invocations.Clear();
+
+        return orderId;
     }
 
     [TestMethod]

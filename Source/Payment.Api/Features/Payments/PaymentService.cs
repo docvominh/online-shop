@@ -3,6 +3,7 @@ using MassTransit;
 using Microsoft.Extensions.Options;
 
 using Shared.Contracts;
+using Shared.Observability;
 
 using Stripe;
 using Stripe.Checkout;
@@ -53,6 +54,8 @@ public sealed class PaymentService(
             case Domain.PaymentStatus.Paid:
                 return null;
             case Domain.PaymentStatus.Pending when existing.CreatedOn > timeProvider.GetUtcNow().UtcDateTime - SessionLifetime:
+                logger.LogInformation("Card payment: reusing the open Stripe session {SessionId}", existing.SessionId);
+
                 return existing.Url;
             case Domain.PaymentStatus.Pending:
                 // Past its expiry, yet its webhook never came (e.g. missed while the endpoint was down): ask Stripe.
@@ -114,6 +117,7 @@ public sealed class PaymentService(
         }
 
         await db.SaveChangesAsync(cancellationToken);
+        logger.LogInformation("Card payment: Stripe session {SessionId} opened for {Amount}", session.Id, request.Amount);
 
         return session.Url;
     }
@@ -165,6 +169,7 @@ public sealed class PaymentService(
         }
 
         // Saved with the payment through the outbox. Stripe's later checkout.session.expired webhook changes nothing.
+        logger.LogInformation("Card payment: Stripe session {SessionId} closed", payment.SessionId);
         payment.MarkFailed();
         await publishEndpoint.Publish(new PaymentFailed(orderId, "cancelled"), cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
@@ -183,6 +188,7 @@ public sealed class PaymentService(
             return true;
         }
 
+        using var scope = logger.BeginCorrelationScope(orderId);
         var payment = await db.Payments.FindAsync([orderId], cancellationToken);
 
         if (payment is null || payment.SessionId != session.Id)
@@ -198,11 +204,13 @@ public sealed class PaymentService(
             if (payment.MarkPaid(session.PaymentIntentId))
             {
                 await publishEndpoint.Publish(new PaymentCompleted(orderId, session.PaymentIntentId), cancellationToken);
+                logger.LogInformation("Card payment received: Stripe {EventType}, payment {PaymentIntentId}", stripeEvent.Type, session.PaymentIntentId);
             }
         }
         else if (FailedEvents.Contains(stripeEvent.Type) && payment.MarkFailed())
         {
             await publishEndpoint.Publish(new PaymentFailed(orderId, stripeEvent.Type), cancellationToken);
+            logger.LogInformation("Card payment ended unpaid: Stripe {EventType}", stripeEvent.Type);
         }
 
         await db.SaveChangesAsync(cancellationToken);
@@ -217,6 +225,7 @@ public sealed class PaymentService(
         if (payment.MarkPaid(session.PaymentIntentId))
         {
             await publishEndpoint.Publish(new PaymentCompleted(payment.OrderId, session.PaymentIntentId), cancellationToken);
+            logger.LogInformation("Card payment found paid at Stripe, its webhook missed: payment {PaymentIntentId}", session.PaymentIntentId);
         }
 
         await db.SaveChangesAsync(cancellationToken);

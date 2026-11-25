@@ -15,6 +15,7 @@
     <ItemGroup>
         <ProjectReference Include="..\Shared.Database\Shared.Database.csproj"/>
         <ProjectReference Include="..\Shared.Messaging\Shared.Messaging.csproj"/>
+        <ProjectReference Include="..\Shared.Observability\Shared.Observability.csproj"/>
     </ItemGroup>
 
 </Project>

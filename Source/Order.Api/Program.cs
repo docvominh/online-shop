@@ -9,10 +9,14 @@ using Order.Api.Saga;
 
 using Shared.Database;
 using Shared.Messaging;
+using Shared.Observability;
 using Shared.Web;
 using Shared.Web.Email;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// Logs also go to Loki when OpenTelemetry:LogsEndpoint is set (compose.yaml), tagged per order purchase.
+builder.AddObservability();
 
 builder.Services.AddDatabase<OrderDbContext>(builder.Configuration);
 builder.Services.AddMessaging<OrderDbContext>(

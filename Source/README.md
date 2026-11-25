@@ -109,8 +109,9 @@ ASP.NET Core Identity with email + password, under `/api/auth`: `login`, `refres
 ## Try a checkout
 
 In the store: add products, open the cart (`/order/cart`), fill in the shipping address and press Checkout. The order
-page (`/order/{orderId}`) waits for stock and the Stripe page, then goes straight to Stripe. Its link is how a guest
-gets back to the order.
+page (`/order/{orderId}`) waits for the stock, then offers **Pay by card** (opens a Stripe page) or **Bank transfer**
+(shows the shop's account and the order number as reference; the admin marks the order paid once the money arrives).
+Its link, also in the confirmation email, is how a guest gets back to the order and can still pay later.
 
 ```bash
 curl -X POST http://localhost:5269/api/orders/quote -H 'Content-Type: application/json' \
@@ -125,14 +126,19 @@ curl -X POST http://localhost:5269/api/orders -H 'Content-Type: application/json
                    "location":"Avondale Heights","country":"AU","state":"VIC","postCode":"3034"}}'
 # → 202 {"orderId":"..."}; 400 with errors keyed Customer.<Field> for a bad address, or Items for unavailable products
 
+curl -X POST http://localhost:5269/api/orders/{orderId}/pay-by-card   # 202; paymentUrl appears on the order a moment later
+
 curl http://localhost:5269/api/orders/{orderId}
-# Status: Submitted → AwaitingPayment (paymentUrl set) → Paid
-#         or Rejected (out of stock: try product 2222…, which has no stock)
-#         or Cancelled (session expired / payment failed / Stripe not configured; stock released)
-#         then Shipped and Done, set by the admin
+# Status: Submitted → AwaitingPayment → Paid (card, or marked paid by the admin for a bank transfer)
+#         or Rejected (out of stock)
+#         or Cancelled (deleted by the admin before it was paid; stock released)
+#         then Shipped and Done, set by the admin. The stock stays reserved until the order ships.
+#         A card session that expires or fails leaves the order AwaitingPayment, to try again.
 
 # Admin (Admin access token): orders newest first (?search= number, name, email, phone, address), one by number,
-# PUT …/address, POST …/ship {"trackingNumber"} (paid orders; emails the customer once), POST …/complete, DELETE (hides)
+# POST …/mark-paid (bank transfer arrived; 409 unless AwaitingPayment), PUT …/address,
+# POST …/ship {"trackingNumber"} (paid orders; the stock leaves and the customer is emailed, once), POST …/complete,
+# DELETE (hides; cancels an unpaid order and releases the stock of one not shipped yet)
 curl -H "Authorization: Bearer <admin accessToken>" http://localhost:5269/api/manager/orders?search=1000
 curl -X POST -H "Authorization: Bearer <admin accessToken>" -H 'Content-Type: application/json' \
   -d '{"trackingNumber":"33ABC0001"}' http://localhost:5269/api/manager/orders/1000/ship   # 409 unless Paid
@@ -151,8 +157,23 @@ Pricing (`Order.Api/Domain/OrderTotals.cs`, as in custom-electrical): GST 10% on
 shipping AU$14, or AU$20 when any item is large, and free when the subtotal is over AU$300. Stripe charges the total.
 
 Open `paymentUrl` and pay with test card `4242 4242 4242 4242`. The session expires after 30 minutes, the shortest
-Stripe allows; Stripe then sends `checkout.session.expired` and the reserved stock is released. Direct deposit from
-custom-electrical is not ported: an open-ended reservation doesn't fit the session expiry.
+Stripe allows; the order then waits again and Pay by card opens a new session.
+
+## Logs and a purchase's correlation id
+
+`docker compose up -d loki grafana`, then open Grafana at http://localhost:3000 (admin / admin). Every API sends its
+logs to Loki when `OpenTelemetry:LogsEndpoint` is set (`appsettings.Development.json`; console only otherwise), set up
+by `builder.AddObservability()` from `Shared.Observability`.
+
+A purchase's correlation id is its **order id**, the GUID in the customer's order link (`/order/{orderId}`) and on
+the Admin order page. Every log line about the order, in every service, carries it as `CorrelationId`:
+- the API calls (checkout, pay by card, the Stripe webhook, the admin's actions);
+- the saga's state changes, Inventory's reservations and Payment's sessions;
+- the emails.
+
+Open the dashboard **Online shop → Order purchase** and paste the order id, or query Explore directly:
+`{service_name=~".+"} | CorrelationId="<orderId>"`. Messages about an order also carry it in MassTransit's
+`CorrelationId` header (`Shared.Messaging/OrderCorrelationFilters.cs`).
 
 ## Database changes
 

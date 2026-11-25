@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Order.Api.Domain;
 
 using Shared.Contracts;
+using Shared.Observability;
 
 namespace Order.Api.Features.Orders;
 
@@ -19,14 +20,23 @@ public interface IOrderService
     public Task<Guid> CheckoutAsync(CheckoutRequest request, CancellationToken cancellationToken);
 
     // The customer chose to pay by card: the saga has Payment open a Stripe session, whose URL then appears on the order
-    // (GetAsync). False when there is no such order; the saga ignores it unless the order is awaiting payment.
-    public Task<bool> PayByCardAsync(Guid orderId, CancellationToken cancellationToken);
+    // (GetAsync). Only for an order awaiting payment; anything else (paid, shipped, cancelled) is refused, not logged.
+    public Task<PayByCardResult> PayByCardAsync(Guid orderId, CancellationToken cancellationToken);
 
     // Null when there is no such order.
     public Task<OrderResponse?> GetAsync(Guid orderId, CancellationToken cancellationToken);
 }
 
-public sealed class OrderService(OrderDbContext db, IPublishEndpoint publishEndpoint) : IOrderService
+public enum PayByCardResult
+{
+    Requested,
+    NotFound,
+
+    // Still reserving stock, or already paid, shipped or cancelled.
+    NotAwaitingPayment
+}
+
+public sealed class OrderService(OrderDbContext db, IPublishEndpoint publishEndpoint, ILogger<OrderService> logger) : IOrderService
 {
     public async Task<CartQuote> QuoteAsync(IReadOnlyList<CartItem> items, CancellationToken cancellationToken)
     {
@@ -61,6 +71,7 @@ public sealed class OrderService(OrderDbContext db, IPublishEndpoint publishEndp
         }
 
         var order = new Domain.Order(Guid.NewGuid(), request.Customer.ToDomain(), lines);
+        using var scope = logger.BeginCorrelationScope(order.Id);
 
         db.Orders.Add(order);
 
@@ -71,22 +82,31 @@ public sealed class OrderService(OrderDbContext db, IPublishEndpoint publishEndp
         );
 
         await db.SaveChangesAsync(cancellationToken);
+        logger.LogInformation("Order {OrderNumber} placed: {Lines} line(s), total {Total}", order.OrderNumber, order.Lines.Count, order.Total);
 
         return order.Id;
     }
 
-    public async Task<bool> PayByCardAsync(Guid orderId, CancellationToken cancellationToken)
+    public async Task<PayByCardResult> PayByCardAsync(Guid orderId, CancellationToken cancellationToken)
     {
         if (!await db.Orders.AnyAsync(o => o.Id == orderId, cancellationToken))
         {
-            return false;
+            return PayByCardResult.NotFound;
+        }
+
+        var state = await db.OrderStates.AsNoTracking().Where(s => s.CorrelationId == orderId).Select(s => s.CurrentState).FirstOrDefaultAsync(cancellationToken);
+
+        if (state != "AwaitingPayment")
+        {
+            return PayByCardResult.NotAwaitingPayment;
         }
 
         // Through the outbox, so a click is never lost between the request and the broker.
         await publishEndpoint.Publish(new PayByCard(orderId), cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
+        logger.LogInformation("Customer chose to pay by card");
 
-        return true;
+        return PayByCardResult.Requested;
     }
 
     public async Task<OrderResponse?> GetAsync(Guid orderId, CancellationToken cancellationToken)

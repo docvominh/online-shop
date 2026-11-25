@@ -2,6 +2,8 @@ using System.ComponentModel.DataAnnotations;
 
 using Order.Api.Features.Orders;
 
+using Shared.Contracts;
+
 namespace Order.Api.Features.Manage;
 
 public sealed record OrderItemSummary(string Name, int Quantity);
@@ -40,4 +42,4 @@ public sealed record ManagedOrder(
 public sealed record ShipOrderRequest([Required(ErrorMessage = "Tracking number is required"), MaxLength(100)] string TrackingNumber);
 
 // Published when a paid order first ships; OrderShippedEmailConsumer emails the customer.
-public sealed record OrderShipped(Guid OrderId);
+public sealed record OrderShipped(Guid OrderId) : IOrderMessage;

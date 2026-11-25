@@ -5,11 +5,15 @@ using Payment.Api.Features.Payments;
 
 using Shared.Database;
 using Shared.Messaging;
+using Shared.Observability;
 
 using Stripe;
 using Stripe.Checkout;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// Logs also go to Loki when OpenTelemetry:LogsEndpoint is set (compose.yaml), tagged per order purchase.
+builder.AddObservability();
 
 builder.Services.AddDatabase<PaymentDbContext>(builder.Configuration);
 builder.Services.AddMessaging<PaymentDbContext>(
