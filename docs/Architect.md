@@ -26,35 +26,58 @@ The monolith (API + Angular store, hosted on Azure, Stripe for payment) is being
   - Stripe → Payment webhook
 - **RabbitMQ (asynchronous)**: all service-to-service traffic inside the saga (commands + events). Services never call each other over HTTP during checkout, so one service being down doesn't fail the chain; messages wait in the queue.
 - **Product → Order**: every admin save publishes `ProductUpdated` (name, price the customer pays, URL, image, large item, published); Order keeps a local copy instead of calling Product at checkout, and prices the cart from it (`POST /orders/quote`).
+- **Inventory → Product, Order**: every change to a product's available units (admin count, reserve, release) publishes `StockChanged`. Product keeps a copy for the store (product cards and pages show the count; Add to cart is disabled at 0). Order keeps a copy and refuses a checkout asking for more than is available (`400`), still without calling Inventory. The saga's `ReserveStock` stays the final check, for two customers buying the last unit at once.
 
 ## Checkout saga (orchestrated by Order service)
 Orchestration over choreography: with 3+ participants and compensation steps, a central state machine is easier to read, test and debug.
 Implemented in `Order.Api/Saga/OrderStateMachine.cs`; messages in `Shared.Contracts/Messages.cs`.
 
-Payment uses **Stripe Checkout Session** (hosted page, redirect), as in custom-electrical, not PaymentIntent + Elements.
-Stock is reserved *before* the session is opened, and the session's expiry is the reservation's timeout.
+The customer pays from the order page, as in custom-electrical, by:
+- **Card**: a **Stripe Checkout Session** (hosted page, redirect), opened only when they click Pay by card. One that
+  expires or fails leaves the order waiting; they can try again, also later from the link in their email.
+- **Bank transfer**: the page shows the shop's account and the order number as reference. The admin checks the bank
+  account and clicks Mark as paid.
+
+Stock is reserved before the customer pays and stays reserved, also once paid, until the order ships (the units then
+leave on hand, so it matches the shelf) or the shop deletes it.
 
 ```
-Angular ──POST /api/orders──▶ Order.Api ──202 {orderId}
-   (order row + OrderSubmitted saved in one transaction via the outbox)
+Angular ──POST /api/orders──▶ Order.Api ──202 {orderId}      (order row + OrderSubmitted in one transaction, outbox)
 saga: Submitted ──ReserveStock──▶ Inventory
    ├─ StockReservationFailed ──▶ Rejected (end, nothing to undo)
-   └─ StockReserved
-saga: AwaitingPayment ──CreatePaymentSession──▶ Payment ──▶ Stripe Checkout (expires in 30 min)
-   ◀── PaymentSessionCreated(url)     Angular polls GET /api/orders/{id}, redirects to url
+   └─ StockReserved ──▶ AwaitingPayment                      (the order page offers card or bank transfer)
+
+Card: Angular ──POST /api/orders/{id}/pay-by-card──▶ PayByCard ──▶ saga ──CreatePaymentSession──▶ Payment
+   Payment reuses the order's open session or opens a new one (expires in 30 min) ──PaymentSessionCreated(url)──▶ saga
+   Angular polls GET /api/orders/{id} and redirects to url
    Stripe webhook ──▶ Payment
-   ├─ checkout.session.completed / async_payment_succeeded ──▶ PaymentCompleted
-   │     saga: Paid ──ConfirmStock──▶ Inventory (reserved → sold)
-   ├─ checkout.session.expired / async_payment_failed ──▶ PaymentFailed
-   │     saga: Cancelled ──ReleaseStock──▶ Inventory
-   └─ Fault<CreatePaymentSession> (Stripe down after retries)
-         saga: Cancelled ──ReleaseStock──▶ Inventory
+   ├─ checkout.session.completed / async_payment_succeeded ──PaymentCompleted──▶ saga: Paid
+   ├─ checkout.session.expired / async_payment_failed ──PaymentFailed──▶ saga: stays AwaitingPayment (try again)
+   └─ Fault<CreatePaymentSession> (Stripe down) ──▶ saga: stays AwaitingPayment, says to retry or transfer
+
+Bank transfer: Admin ──POST /api/manager/orders/{n}/mark-paid──▶ MarkOrderPaid ──▶ saga: Paid
+   (also CancelPaymentSession, so a card session left open can't be paid as well)
+
+Paid: ──OrderPaid──▶ payment confirmation email (either way); the units stay reserved
+Admin marks it shipped ──ConfirmStock──▶ Inventory (reserved → sold, on hand down), ──OrderShipped──▶ tracking email
+Admin deletes a paid order not shipped yet ──ReleaseStock──▶ Inventory (the parcel never left; refund by hand)
+
+Admin deletes the order ──CancelOrder──▶ saga (always; a Paid, Rejected or Cancelled order ignores it)
+   ├─ Submitted: Cancelled ──ReleaseStock──▶ Inventory (again if StockReserved arrives late)
+   └─ AwaitingPayment: Cancelling ──CancelPaymentSession──▶ Payment: expires any open session
+         ├─ ──PaymentFailed──▶ saga: Cancelled ("Cancelled by the shop.") ──ReleaseStock──▶ Inventory
+         └─ Stripe says it's already paid: Payment records it ──PaymentCompleted──▶ saga: Paid (the webhook may have
+               been missed), and the deleted order is put back on the admin list
 ```
 
-- No refund step is needed: a session can't be both paid and expired, so a cancelled order was never charged.
+- Payment keeps one row per order, reopened with each new session; webhooks for an older session no longer match it.
+  Before reopening, a session past its expiry with no webhook is checked with Stripe, and settled if it was paid.
+- No refund step is needed for a cancel: Payment closes the session first, and if the customer had paid the order
+  stands. Paying by card *and* by transfer would need a manual refund; marking paid closes any open session to make
+  it unlikely.
 - Duplicate deliveries (Stripe retries, RabbitMQ redelivery) are absorbed by the inbox, `Payment.MarkPaid/MarkFailed`, and `Ignore(...)` in the saga.
 - Order IDs are GUIDs, so Stripe events from another environment can't match an order here (custom-electrical's int order numbers could).
-- Not done yet: an `OrderPaid` event for notifications (email), and a saga-side timeout as a backstop if Stripe's `expired` webhook never arrives.
+- Not done yet: a deadline for unpaid orders; they wait until paid or deleted by the shop.
 
 ## Reliability must-haves
 - **Database per service** (separate DBs, or separate schemas to start).

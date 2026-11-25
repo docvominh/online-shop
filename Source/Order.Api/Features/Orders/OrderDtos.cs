@@ -80,6 +80,8 @@ public sealed record ShippingAddressRequest : IValidatableObject
 
 public sealed record CheckoutResponse(Guid OrderId);
 
+// Available is set only in a quote: the units the customer can buy now, so the cart page can flag a short line. A placed
+// order's lines leave it null.
 public sealed record CartLine(
     Guid ProductId,
     string FriendlyUrl,
@@ -88,7 +90,8 @@ public sealed record CartLine(
     bool LargeItem,
     decimal UnitPrice,
     int Quantity,
-    decimal Subtotal
+    decimal Subtotal,
+    int? Available = null
 )
 {
     public static CartLine From(OrderLine line) =>
@@ -118,3 +121,6 @@ public sealed record OrderResponse(
 );
 
 public sealed class UnavailableProductsException() : Exception("Some products in your cart are no longer available. Please review your cart.");
+
+public sealed class OutOfStockException(IEnumerable<string> names)
+    : Exception($"Not enough stock for: {string.Join(", ", names)}. Please review your cart.");

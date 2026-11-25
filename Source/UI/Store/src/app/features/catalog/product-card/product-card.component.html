@@ -20,6 +20,11 @@
                     <span class="product-card-price-main">{{ item.price | price }}</span>
                 }
             </div>
+            @if (item.available > 0) {
+                <span class="tag is-success is-light stock">{{ item.available }} in stock</span>
+            } @else {
+                <span class="tag is-danger is-light stock">Out of stock</span>
+            }
         </div>
     </div>
 </a>

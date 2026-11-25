@@ -9,7 +9,7 @@ import { CategoryComponent } from './category.component';
 
 describe('CategoryComponent', () => {
     let http: HttpTestingController;
-    const fuse: ProductSummary = { id: 'p1', friendlyUrl: 'fuse', name: 'Fuse', productImage: 'x.png', price: 10 };
+    const fuse: ProductSummary = { id: 'p1', friendlyUrl: 'fuse', name: 'Fuse', productImage: 'x.png', price: 10, available: 1 };
     const byTag = (tag: string) => (request: { url: string; params: { get(name: string): string | null } }) =>
         request.url === '/api/products' && request.params.get('tag') === tag;
 

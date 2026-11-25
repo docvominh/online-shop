@@ -23,6 +23,11 @@ export class OrderService {
         return response.orderId;
     }
 
+    // Asks for a Stripe Checkout page; its URL appears on the order a moment later.
+    async payByCard(orderId: string): Promise<void> {
+        await firstValueFrom(this.http.post(`/api/orders/${encodeURIComponent(orderId)}/pay-by-card`, {}));
+    }
+
     order(orderId: string): Promise<OrderDetail> {
         return firstValueFrom(this.http.get<OrderDetail>(`/api/orders/${encodeURIComponent(orderId)}`));
     }

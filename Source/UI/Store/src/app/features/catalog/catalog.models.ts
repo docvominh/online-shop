@@ -7,6 +7,8 @@ export interface ProductSummary {
     shortDescription?: string | null;
     price: number;
     priceDiscounted?: number | null;
+    // Units a customer can buy now (Inventory's on hand minus reserved); 0 is out of stock.
+    available: number;
 }
 
 export interface ProductDetail extends ProductSummary {

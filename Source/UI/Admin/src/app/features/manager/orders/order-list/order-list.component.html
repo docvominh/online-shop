@@ -79,6 +79,7 @@
                 <p>{{ order.customerName }}</p>
                 <p>{{ order.shippingAddress }}</p>
                 <p class="mt-3 has-text-grey">The order is hidden from this list; the customer's link keeps working.</p>
+                <p class="has-text-grey">An unpaid order is cancelled: its payment link stops working and its stock is released.</p>
                 @if (error()) {
                     <p class="help is-danger" role="alert">{{ error() }}</p>
                 }

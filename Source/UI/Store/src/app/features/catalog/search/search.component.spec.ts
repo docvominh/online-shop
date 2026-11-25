@@ -9,7 +9,7 @@ import { SearchComponent } from './search.component';
 
 describe('SearchComponent', () => {
     let http: HttpTestingController;
-    const boot: ProductSummary = { id: 'p1', friendlyUrl: 'red-boot', name: 'Red busbar boot', productImage: 'x.png', price: 10 };
+    const boot: ProductSummary = { id: 'p1', friendlyUrl: 'red-boot', name: 'Red busbar boot', productImage: 'x.png', price: 10, available: 1 };
 
     function render(q?: string) {
         const params = new BehaviorSubject(convertToParamMap(q === undefined ? {} : { q }));

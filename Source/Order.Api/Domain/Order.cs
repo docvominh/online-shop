@@ -102,6 +102,9 @@ public class Order
     }
 
     public void Delete() => Deleted = true;
+
+    // Back on the admin list: the customer paid while the shop was deleting the order.
+    public void Restore() => Deleted = false;
 }
 
 public class OrderLine

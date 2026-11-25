@@ -5,6 +5,8 @@ using Microsoft.EntityFrameworkCore;
 using Order.Api.Features.Orders;
 using Order.Api.Saga;
 
+using Shared.Contracts;
+
 namespace Order.Api.Features.Manage;
 
 // The admin's order pages. Every method returns null for an unknown or deleted order and throws
@@ -25,7 +27,13 @@ public interface IManagerOrderService
 
     public Task<ManagedOrder?> CompleteAsync(int orderNumber, CancellationToken cancellationToken);
 
-    // Hides the order from the admin list. False when there is no such order.
+    // The admin checked the bank account: the customer's transfer arrived. Only an order awaiting payment; the saga then
+    // marks it Paid as a card payment would (stock sold, payment email), so the returned status changes a moment later.
+    public Task<ManagedOrder?> MarkPaidAsync(int orderNumber, CancellationToken cancellationToken);
+
+    // Hides the order from the admin list. An unpaid order is cancelled: the saga closes its payment link and releases
+    // its stock. A paid order that hasn't shipped releases its stock too (the parcel never left; refund the customer
+    // yourself). A shipped order only hides. False when there is no such order.
     public Task<bool> DeleteAsync(int orderNumber, CancellationToken cancellationToken);
 
     // Paid orders' totals per month of the year (January first), in the business's time zone. Deleted orders count:
@@ -95,7 +103,9 @@ public sealed class ManagerOrderService(OrderDbContext db, IPublishEndpoint publ
 
                 if (order.Ship(trackingNumber, time.GetUtcNow().UtcDateTime))
                 {
-                    // Goes to the outbox and is saved with the order, so the email is sent if and only if the order shipped.
+                    // Go to the outbox and are saved with the order, so the units leave the warehouse and the customer
+                    // is emailed if and only if the order shipped, once.
+                    await publishEndpoint.Publish(new ConfirmStock(order.Id), cancellationToken);
                     await publishEndpoint.Publish(new OrderShipped(order.Id), cancellationToken);
                 }
             },
@@ -105,6 +115,21 @@ public sealed class ManagerOrderService(OrderDbContext db, IPublishEndpoint publ
     public Task<ManagedOrder?> CompleteAsync(int orderNumber, CancellationToken cancellationToken) =>
         ChangeAsync(orderNumber, (order, _) => order.Complete(time.GetUtcNow().UtcDateTime), cancellationToken);
 
+    public Task<ManagedOrder?> MarkPaidAsync(int orderNumber, CancellationToken cancellationToken) =>
+        ChangeAsync(
+            orderNumber,
+            async (order, state) =>
+            {
+                if (state?.CurrentState != "AwaitingPayment")
+                {
+                    throw new InvalidOperationException("Only an order awaiting payment can be marked paid.");
+                }
+
+                await publishEndpoint.Publish(new MarkOrderPaid(order.Id), cancellationToken);
+            },
+            cancellationToken
+        );
+
     public async Task<bool> DeleteAsync(int orderNumber, CancellationToken cancellationToken)
     {
         if (await FindAsync(orderNumber, cancellationToken) is not { } order)
@@ -113,6 +138,14 @@ public sealed class ManagerOrderService(OrderDbContext db, IPublishEndpoint publ
         }
 
         order.Delete();
+        // Saved with the order through the outbox; the saga decides whether there is anything to cancel.
+        await publishEndpoint.Publish(new CancelOrder(order.Id), cancellationToken);
+
+        if (order.ShippedOn is null && (await StateAsync(order.Id, cancellationToken))?.CurrentState == OrderStatus.Paid)
+        {
+            await publishEndpoint.Publish(new ReleaseStock(order.Id), cancellationToken);
+        }
+
         await db.SaveChangesAsync(cancellationToken);
 
         return true;

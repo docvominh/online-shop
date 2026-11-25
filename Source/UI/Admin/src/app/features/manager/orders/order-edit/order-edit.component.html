@@ -33,6 +33,23 @@
                 </div>
             </div>
 
+            @if (canMarkPaid()) {
+                <h3 class="subtitle is-5">Payment</h3>
+                <div class="card mb-5">
+                    <div class="card-content">
+                        <p class="mb-3">
+                            Waiting for payment. If the customer paid by bank transfer, check that {{ order.total | price }} with reference
+                            <b>{{ order.orderNumber }}</b> has arrived, then mark the order paid.
+                        </p>
+                        <div class="buttons is-right">
+                            <button type="button" class="button is-success mark-paid" [disabled]="saving()" (click)="confirmingPaid.set(true)">
+                                Mark as paid
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            }
+
             @if (canShip()) {
                 <h3 class="subtitle is-5">Shipping</h3>
                 <form class="card mb-5" (ngSubmit)="ship()">
@@ -131,4 +148,26 @@
     </div>
 } @else if (!error()) {
     <p>Loading...</p>
+}
+
+@if (confirmingPaid() && order(); as order) {
+    <div class="modal is-active" role="dialog" aria-modal="true" aria-labelledby="markPaidTitle">
+        <div class="modal-background" (click)="saving() || confirmingPaid.set(false)"></div>
+        <div class="modal-card">
+            <header class="modal-card-head">
+                <p class="modal-card-title" id="markPaidTitle">Mark order {{ order.orderNumber }} paid</p>
+                <button type="button" class="delete" aria-label="close" [disabled]="saving()" (click)="confirmingPaid.set(false)"></button>
+            </header>
+            <section class="modal-card-body">
+                <p>Only after you've checked that the bank transfer of {{ order.total | price }} for order {{ order.orderNumber }} has arrived.</p>
+                <p class="mt-3 has-text-grey">The stock is taken as sold and the customer is emailed the payment confirmation.</p>
+            </section>
+            <footer class="modal-card-foot buttons is-right">
+                <button type="button" class="button" [disabled]="saving()" (click)="confirmingPaid.set(false)">Cancel</button>
+                <button type="button" class="button is-success confirm-paid" [class.is-loading]="saving()" [disabled]="saving()" (click)="markPaid()">
+                    Mark as paid
+                </button>
+            </footer>
+        </div>
+    </div>
 }

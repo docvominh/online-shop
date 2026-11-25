@@ -8,6 +8,8 @@ using Order.Api;
 using Order.Api.Features.Manage;
 using Order.Api.Saga;
 
+using Shared.Contracts;
+
 using Shouldly;
 
 using static Order.UnitTests.TestData;
@@ -122,6 +124,11 @@ public sealed class ManagerOrderServiceTests
             p => p.Publish(new OrderShipped(order.Id), It.IsAny<CancellationToken>()),
             Times.Once
         );
+        // The reserved units leave the warehouse with the parcel, once.
+        publishEndpoint.Verify(
+            p => p.Publish(new ConfirmStock(order.Id), It.IsAny<CancellationToken>()),
+            Times.Once
+        );
         publishEndpoint.VerifyNoOtherCalls();
     }
 
@@ -139,6 +146,52 @@ public sealed class ManagerOrderServiceTests
 
         // Assert
         (await ship.ShouldThrowAsync<InvalidOperationException>()).Message.ShouldBe("Only a paid order can be shipped.");
+        publishEndpoint.VerifyNoOtherCalls();
+    }
+
+    [TestMethod]
+    public async Task MarkPaidAsync_ShouldAskTheSagaToMarkPaid_ForAnOrderAwaitingPayment()
+    {
+        // Arrange
+        var order = await AddAsync(NewOrder(), "AwaitingPayment");
+
+        // Act
+        var marked = await sut.MarkPaidAsync(order.OrderNumber, CancellationToken.None);
+
+        // Assert
+        marked.ShouldNotBeNull().Status.ShouldBe("AwaitingPayment");
+        publishEndpoint.Verify(p => p.Publish(new MarkOrderPaid(order.Id), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [TestMethod]
+    [DataRow(null)]
+    [DataRow("Paid")]
+    [DataRow("Cancelling")]
+    [DataRow("Cancelled")]
+    public async Task MarkPaidAsync_ShouldReject_OrderNotAwaitingPayment(string? state)
+    {
+        // Arrange
+        var order = await AddAsync(NewOrder(), state);
+
+        // Act
+        var mark = () => sut.MarkPaidAsync(order.OrderNumber, CancellationToken.None);
+
+        // Assert
+        (await mark.ShouldThrowAsync<InvalidOperationException>()).Message.ShouldBe("Only an order awaiting payment can be marked paid.");
+        publishEndpoint.VerifyNoOtherCalls();
+    }
+
+    [TestMethod]
+    public async Task MarkPaidAsync_ShouldReturnNull_ForUnknownOrder()
+    {
+        // Arrange
+        const int unknown = 999_999;
+
+        // Act
+        var marked = await sut.MarkPaidAsync(unknown, CancellationToken.None);
+
+        // Assert
+        marked.ShouldBeNull();
         publishEndpoint.VerifyNoOtherCalls();
     }
 
@@ -172,6 +225,63 @@ public sealed class ManagerOrderServiceTests
     }
 
     [TestMethod]
+    public async Task DeleteAsync_ShouldHideOrder_AndAskTheSagaToCancelIt()
+    {
+        // Arrange
+        var order = await AddAsync(NewOrder(), "AwaitingPayment");
+
+        // Act
+        var deleted = await sut.DeleteAsync(order.OrderNumber, CancellationToken.None);
+
+        // Assert
+        deleted.ShouldBeTrue();
+        (await db.Orders.SingleAsync()).Deleted.ShouldBeTrue();
+        publishEndpoint.Verify(p => p.Publish(new CancelOrder(order.Id), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [TestMethod]
+    public async Task DeleteAsync_ShouldReleaseTheStock_OfAPaidOrderNotShippedYet()
+    {
+        // Arrange
+        var order = await AddAsync(NewOrder(), "Paid");
+
+        // Act
+        await sut.DeleteAsync(order.OrderNumber, CancellationToken.None);
+
+        // Assert
+        publishEndpoint.Verify(p => p.Publish(new ReleaseStock(order.Id), It.IsAny<CancellationToken>()), Times.Once);
+        publishEndpoint.Verify(p => p.Publish(new CancelOrder(order.Id), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [TestMethod]
+    public async Task DeleteAsync_ShouldNotReleaseTheStock_OfAShippedOrder()
+    {
+        // Arrange
+        var order = await AddAsync(NewOrder(), "Paid");
+        await sut.ShipAsync(order.OrderNumber, "33ABC", CancellationToken.None);
+
+        // Act
+        await sut.DeleteAsync(order.OrderNumber, CancellationToken.None);
+
+        // Assert
+        publishEndpoint.Verify(p => p.Publish(It.IsAny<ReleaseStock>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [TestMethod]
+    public async Task DeleteAsync_ShouldLeaveAnUnpaidOrderToTheSaga()
+    {
+        // Arrange
+        var order = await AddAsync(NewOrder(), "AwaitingPayment");
+
+        // Act
+        await sut.DeleteAsync(order.OrderNumber, CancellationToken.None);
+
+        // Assert
+        publishEndpoint.Verify(p => p.Publish(It.IsAny<ReleaseStock>(), It.IsAny<CancellationToken>()), Times.Never);
+        publishEndpoint.Verify(p => p.Publish(new CancelOrder(order.Id), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [TestMethod]
     public async Task DeleteAsync_ShouldReturnFalse_ForUnknownOrder()
     {
         // Arrange
@@ -182,6 +292,23 @@ public sealed class ManagerOrderServiceTests
 
         // Assert
         deleted.ShouldBeFalse();
+        publishEndpoint.VerifyNoOtherCalls();
+    }
+
+    [TestMethod]
+    public async Task DeleteAsync_ShouldDoNothing_ForAnAlreadyDeletedOrder()
+    {
+        // Arrange
+        var order = await AddAsync(NewOrder(), "AwaitingPayment");
+        await sut.DeleteAsync(order.OrderNumber, CancellationToken.None);
+        publishEndpoint.Invocations.Clear();
+
+        // Act
+        var deleted = await sut.DeleteAsync(order.OrderNumber, CancellationToken.None);
+
+        // Assert
+        deleted.ShouldBeFalse();
+        publishEndpoint.VerifyNoOtherCalls();
     }
 
     [TestMethod]

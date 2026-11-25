@@ -7,7 +7,8 @@ public enum PaymentStatus
     Failed
 }
 
-// The Stripe Checkout session opened for an order. One per order.
+// The order's current Stripe Checkout session. One row per order: when a session ends unpaid and the customer tries
+// again, the row is reopened with the new session, and events for the old one no longer match it.
 public class Payment
 {
     public Payment(Guid orderId, string sessionId, string url)
@@ -21,15 +22,30 @@ public class Payment
 
     public Guid OrderId { get; private init; }
 
-    public string SessionId { get; private init; }
+    public string SessionId { get; private set; }
 
-    public string Url { get; private init; }
+    public string Url { get; private set; }
 
     public PaymentStatus Status { get; private set; }
 
     public string? PaymentIntentId { get; private set; }
 
-    public DateTime CreatedOn { get; private init; }
+    // When the current session was opened.
+    public DateTime CreatedOn { get; private set; }
+
+    // A new session after the last one ended unpaid. A paid payment can't be reopened.
+    public void Reopen(string sessionId, string url)
+    {
+        if (Status == PaymentStatus.Paid)
+        {
+            throw new InvalidOperationException("The order is already paid.");
+        }
+
+        SessionId = sessionId;
+        Url = url;
+        Status = PaymentStatus.Pending;
+        CreatedOn = DateTime.UtcNow;
+    }
 
     // Both return false when the payment was already settled, e.g. Stripe delivered the same webhook twice.
     public bool MarkPaid(string paymentIntentId)

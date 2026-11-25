@@ -8,6 +8,15 @@ public sealed record StockLine(Guid ProductId, int Quantity);
 // Order.Api → saga: the customer checked out.
 public sealed record OrderSubmitted(Guid OrderId, string CustomerEmail, decimal Total, IReadOnlyList<StockLine> Lines);
 
+// Order.Api → saga: the customer chose to pay by card on the order page; Payment opens (or reuses) a Stripe session.
+public sealed record PayByCard(Guid OrderId);
+
+// Order.Api → saga: the admin checked the bank account and the customer's transfer has arrived.
+public sealed record MarkOrderPaid(Guid OrderId);
+
+// Order.Api → saga: the shop deleted the order. Cancels it if it isn't paid yet; a paid order is kept.
+public sealed record CancelOrder(Guid OrderId);
+
 // Saga → Inventory.
 public sealed record ReserveStock(Guid OrderId, IReadOnlyList<StockLine> Lines);
 
@@ -22,6 +31,10 @@ public sealed record StockReservationFailed(Guid OrderId, string Reason);
 
 // Saga → Payment.
 public sealed record CreatePaymentSession(Guid OrderId, string CustomerEmail, decimal Amount);
+
+// Close the order's Stripe session so it can't be paid (the shop cancelled the order, or marked it paid by bank
+// transfer), then report PaymentFailed; PaymentCompleted instead if the customer had already paid by card.
+public sealed record CancelPaymentSession(Guid OrderId);
 
 // Payment → saga.
 public sealed record PaymentSessionCreated(Guid OrderId, string Url);
@@ -46,3 +59,8 @@ public sealed record ProductUpdated(
     bool LargeItem,
     bool Published
 );
+
+// Inventory → Product and Order: units a customer can buy now (on hand minus reserved). Sent whenever that changes, so
+// the store can show it and Order can check a cart without calling Inventory. ChangedOn lets a copy ignore an older
+// message that arrives late. The saga's ReserveStock is still the final check.
+public sealed record StockChanged(Guid ProductId, int Available, DateTimeOffset ChangedOn);

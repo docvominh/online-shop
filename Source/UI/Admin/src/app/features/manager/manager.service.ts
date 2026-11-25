@@ -85,6 +85,11 @@ export class ManagerService {
         return firstValueFrom(this.http.post<ManagedOrder>(`/api/manager/orders/${orderNumber}/ship`, { trackingNumber }));
     }
 
+    // The bank transfer arrived. The order turns Paid a moment later, once the saga has run.
+    markPaid(orderNumber: number): Promise<ManagedOrder> {
+        return firstValueFrom(this.http.post<ManagedOrder>(`/api/manager/orders/${orderNumber}/mark-paid`, null));
+    }
+
     completeOrder(orderNumber: number): Promise<ManagedOrder> {
         return firstValueFrom(this.http.post<ManagedOrder>(`/api/manager/orders/${orderNumber}/complete`, null));
     }

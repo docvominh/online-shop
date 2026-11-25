@@ -26,6 +26,7 @@ public sealed class CatalogServiceTests
             new Api.Domain.Product(Guid.NewGuid(), Details("Crimping tool", "crimping-tool"), [tool], "admin", Now.AddDays(2)),
             new Api.Domain.Product(Guid.NewGuid(), Details("Draft fuse box", "draft-fuse-box", published: false), [fuseBox], "admin", Now)
         );
+        db.Stocks.Add(new ProductStock(db.Products.Local.Single(p => p.FriendlyUrl == "fuse-box-12").Id, 4, Now));
         await db.SaveChangesAsync();
         sut = new CatalogService(db);
     }
@@ -153,5 +154,44 @@ public sealed class CatalogServiceTests
 
         // Assert
         properties.ShouldNotContain(nameof(Api.Domain.Product.PricePartner));
+    }
+
+    [TestMethod]
+    public async Task SearchAsync_ShouldReturnAvailableUnits_AndZeroWithoutStock()
+    {
+        // Arrange
+        var search = "fuse box";
+
+        // Act
+        var products = await sut.SearchAsync(search, null, CancellationToken.None);
+
+        // Assert
+        products.Select(p => (p.FriendlyUrl, p.Available)).ShouldBe([("fuse-box-6", 0), ("fuse-box-12", 4)]);
+    }
+
+    [TestMethod]
+    public async Task GetAsync_ShouldReturnAvailableUnits()
+    {
+        // Arrange
+        var url = "fuse-box-12";
+
+        // Act
+        var product = await sut.GetAsync(url, false, CancellationToken.None);
+
+        // Assert
+        product.ShouldNotBeNull().Available.ShouldBe(4);
+    }
+
+    [TestMethod]
+    public async Task GetAsync_ShouldReturnZeroAvailable_WithoutStock()
+    {
+        // Arrange
+        var url = "crimping-tool";
+
+        // Act
+        var product = await sut.GetAsync(url, false, CancellationToken.None);
+
+        // Assert
+        product.ShouldNotBeNull().Available.ShouldBe(0);
     }
 }

@@ -23,13 +23,19 @@ public class OrderController(IOrderService orderService) : ControllerBase
 
             return AcceptedAtAction(nameof(Get), new { orderId }, new CheckoutResponse(orderId));
         }
-        catch (UnavailableProductsException e)
+        catch (Exception e) when (e is UnavailableProductsException or OutOfStockException)
         {
             ModelState.AddModelError(nameof(request.Items), e.Message);
 
             return ValidationProblem();
         }
     }
+
+    // Accepted: the Stripe Checkout page's URL appears on the order (GET) a moment later.
+    [HttpPost("{orderId:guid}/pay-by-card")]
+    [ProducesResponseType(StatusCodes.Status202Accepted)]
+    public async Task<IActionResult> PayByCard(Guid orderId, CancellationToken cancellationToken) =>
+        await orderService.PayByCardAsync(orderId, cancellationToken) ? Accepted() : NotFound();
 
     [HttpGet("{orderId:guid}")]
     public async Task<ActionResult<OrderResponse>> Get(Guid orderId, CancellationToken cancellationToken) =>

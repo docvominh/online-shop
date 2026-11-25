@@ -9,7 +9,11 @@ import { ManagedOrder } from '../../manager.models';
 import { ManagerService } from '../../manager.service';
 import { statusClass } from '../order-status';
 
-// One order: ship it (Paid → Shipped with a tracking number → Done) and fix the customer's address before it ships.
+// How Mark as paid waits for the saga to turn the order Paid; a setting so tests needn't wait.
+export const markPaidPolling = { intervalMs: 1000, attempts: 5 };
+
+// One order: mark a bank transfer paid, ship it (Paid → Shipped with a tracking number → Done) and fix the customer's
+// address before it ships.
 @Component({
     selector: 'app-order-edit',
     standalone: true,
@@ -31,6 +35,11 @@ export class OrderEditComponent {
     readonly message = signal('');
     readonly fieldErrors = signal<Record<string, string>>({});
 
+    // Open while the admin confirms the bank transfer arrived.
+    readonly confirmingPaid = signal(false);
+
+    // Only by bank transfer: a card payment marks the order paid by itself.
+    readonly canMarkPaid = computed(() => this.order()?.status === 'AwaitingPayment');
     readonly canShip = computed(() => ['Paid', 'Shipped'].includes(this.order()?.status ?? ''));
     readonly canComplete = computed(() => this.order()?.status === 'Shipped');
     // The parcel has left with this address.
@@ -50,6 +59,31 @@ export class OrderEditComponent {
             () => this.manager.shipOrder(this.orderNumber, this.trackingNumber.trim()),
             first ? 'Marked shipped. The customer has been emailed the tracking number.' : 'Tracking number updated.',
         );
+    }
+
+    async markPaid(): Promise<void> {
+        if (this.saving()) return;
+        this.saving.set(true);
+        this.error.set('');
+        this.message.set('');
+        try {
+            let order = await this.manager.markPaid(this.orderNumber);
+            for (let i = 0; i < markPaidPolling.attempts && order.status === 'AwaitingPayment'; i++) {
+                await new Promise(resolve => setTimeout(resolve, markPaidPolling.intervalMs));
+                order = await this.manager.order(this.orderNumber);
+            }
+            this.show(order);
+            this.message.set(
+                order.status === 'AwaitingPayment'
+                    ? 'Marking paid… Refresh the page in a moment.'
+                    : 'Marked paid. The customer has been emailed the payment confirmation.',
+            );
+        } catch (error) {
+            this.error.set(problemDetail(error) ?? 'Unable to mark the order paid.');
+        } finally {
+            this.confirmingPaid.set(false);
+            this.saving.set(false);
+        }
     }
 
     complete(): Promise<void> {

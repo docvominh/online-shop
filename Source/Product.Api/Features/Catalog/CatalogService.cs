@@ -4,7 +4,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Product.Api.Features.Catalog;
 
-// Public view of a product: partner pricing is deliberately left out.
+// Public view of a product: partner pricing is deliberately left out. Available is the units a customer can buy now
+// (Inventory's count, copied from StockChanged); 0 for a product without stock.
 public sealed record ProductSummary(
     Guid Id,
     string FriendlyUrl,
@@ -12,7 +13,8 @@ public sealed record ProductSummary(
     string ProductImage,
     string? ShortDescription,
     decimal Price,
-    decimal? PriceDiscounted
+    decimal? PriceDiscounted,
+    int Available
 );
 
 // Public product page: description rendered from Markdown. Draft is true only in an admin's preview of an unpublished
@@ -28,7 +30,8 @@ public sealed record ProductDetail(
     decimal? PriceDiscounted,
     bool LargeItem,
     IReadOnlyList<string> Tags,
-    bool Draft
+    bool Draft,
+    int Available
 );
 
 public interface ICatalogService
@@ -65,7 +68,17 @@ public sealed class CatalogService(ProductDbContext db) : ICatalogService
         return await query
             .OrderByDescending(p => p.PublishedOn)
             .Take(SearchLimit)
-            .Select(p => new ProductSummary(p.Id, p.FriendlyUrl, p.Name, p.ProductImage, p.ShortDescription, p.Price, p.PriceDiscounted))
+            .Select(p => new ProductSummary(
+                    p.Id,
+                    p.FriendlyUrl,
+                    p.Name,
+                    p.ProductImage,
+                    p.ShortDescription,
+                    p.Price,
+                    p.PriceDiscounted,
+                    db.Stocks.Where(s => s.ProductId == p.Id).Select(s => s.Available).FirstOrDefault()
+                )
+            )
             .ToListAsync(cancellationToken);
     }
 
@@ -75,20 +88,26 @@ public sealed class CatalogService(ProductDbContext db) : ICatalogService
         var product = await db.Products.AsNoTracking()
             .FirstOrDefaultAsync(p => p.FriendlyUrl == url && (p.Published || includeDrafts), cancellationToken);
 
-        return product is null
-            ? null
-            : new ProductDetail(
-                product.Id,
-                product.FriendlyUrl,
-                product.Name,
-                product.ProductImage,
-                product.ShortDescription,
-                Markdown.ToHtml(product.Description ?? string.Empty),
-                product.Price,
-                product.PriceDiscounted,
-                product.ProductSize == Domain.ProductSize.Large,
-                product.Tags.Select(t => t.Name).Order().ToList(),
-                !product.Published
-            );
+        if (product is null)
+        {
+            return null;
+        }
+
+        var available = await db.Stocks.Where(s => s.ProductId == product.Id).Select(s => s.Available).FirstOrDefaultAsync(cancellationToken);
+
+        return new ProductDetail(
+            product.Id,
+            product.FriendlyUrl,
+            product.Name,
+            product.ProductImage,
+            product.ShortDescription,
+            Markdown.ToHtml(product.Description ?? string.Empty),
+            product.Price,
+            product.PriceDiscounted,
+            product.ProductSize == Domain.ProductSize.Large,
+            product.Tags.Select(t => t.Name).Order().ToList(),
+            !product.Published,
+            available
+        );
     }
 }

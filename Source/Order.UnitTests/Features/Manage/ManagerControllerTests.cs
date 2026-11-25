@@ -93,6 +93,36 @@ public sealed class ManagerControllerTests
     }
 
     [TestMethod]
+    public async Task MarkPaid_ShouldReturnOrder()
+    {
+        // Arrange
+        var order = Managed("AwaitingPayment");
+        orderService.Setup(s => s.MarkPaidAsync(1001, It.IsAny<CancellationToken>())).ReturnsAsync(order);
+
+        // Act
+        var result = await sut.MarkPaid(1001, CancellationToken.None);
+
+        // Assert
+        result.Value.ShouldBe(order);
+    }
+
+    [TestMethod]
+    public async Task MarkPaid_ShouldReturnConflict_WhenOrderIsNotAwaitingPayment()
+    {
+        // Arrange
+        orderService.Setup(s => s.MarkPaidAsync(1001, It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new InvalidOperationException("Only an order awaiting payment can be marked paid."));
+
+        // Act
+        var result = await sut.MarkPaid(1001, CancellationToken.None);
+
+        // Assert
+        var conflict = result.Result.ShouldBeOfType<ObjectResult>();
+        conflict.StatusCode.ShouldBe(StatusCodes.Status409Conflict);
+        conflict.Value.ShouldBeOfType<ProblemDetails>().Detail.ShouldBe("Only an order awaiting payment can be marked paid.");
+    }
+
+    [TestMethod]
     public async Task Complete_ShouldReturnConflict_WhenStatusDoesNotAllowIt()
     {
         // Arrange

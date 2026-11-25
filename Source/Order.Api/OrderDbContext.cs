@@ -13,6 +13,8 @@ public class OrderDbContext(DbContextOptions<OrderDbContext> options) : DbContex
 
     public DbSet<Product> Products => Set<Product>();
 
+    public DbSet<ProductStock> Stocks => Set<ProductStock>();
+
     public DbSet<OrderState> OrderStates => Set<OrderState>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -72,6 +74,14 @@ public class OrderDbContext(DbContextOptions<OrderDbContext> options) : DbContex
                 state.Property(s => s.Total).HasPrecision(18, 2);
                 state.Property(s => s.PaymentUrl).HasMaxLength(2000);
                 state.Property(s => s.FailureReason).HasMaxLength(500);
+            }
+        );
+
+        modelBuilder.Entity<ProductStock>(stock =>
+            {
+                stock.ToTable("ProductStocks");
+                stock.HasKey(s => s.ProductId);
+                stock.Property(s => s.ProductId).ValueGeneratedNever();
             }
         );
 

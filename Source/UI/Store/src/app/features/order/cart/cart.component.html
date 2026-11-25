@@ -33,6 +33,11 @@
                                                 <span class="tag is-danger is-light mr-1">Large size</span>
                                             }
                                             {{ line.name }}
+                                            @if (isShort(line)) {
+                                                <span class="help is-danger" role="status">
+                                                    {{ line.available === 0 ? 'Out of stock' : 'Only ' + line.available + ' left' }}
+                                                </span>
+                                            }
                                         </span>
                                     </div>
                                     <div class="column is-2-tablet is-3-mobile">{{ line.unitPrice | price }}</div>
@@ -51,7 +56,7 @@
                                                 class="input is-small"
                                                 type="number"
                                                 min="1"
-                                                [max]="maxQuantity"
+                                                [max]="maxFor(line)"
                                                 [value]="line.quantity"
                                                 (change)="setQuantity(line.productId, $any($event.target).value)"
                                                 [attr.aria-label]="'Quantity of ' + line.name"
@@ -59,7 +64,7 @@
                                             <button
                                                 type="button"
                                                 class="button is-small"
-                                                [disabled]="line.quantity >= maxQuantity"
+                                                [disabled]="line.quantity >= maxFor(line)"
                                                 (click)="setQuantity(line.productId, line.quantity + 1)"
                                                 aria-label="Increase quantity"
                                             >
@@ -88,7 +93,10 @@
                     <div class="card">
                         <div class="card-content">
                             <app-order-totals [totals]="quote" />
-                            <button type="submit" form="checkoutForm" class="button is-primary is-fullwidth" [disabled]="busy()">
+                            @if (hasShortLine()) {
+                                <p class="help is-danger mb-2">Some products don't have enough stock. Lower the quantity or remove them to check out.</p>
+                            }
+                            <button type="submit" form="checkoutForm" class="button is-primary is-fullwidth" [disabled]="busy() || hasShortLine()">
                                 {{ busy() ? 'Please wait...' : 'Checkout' }}
                             </button>
                         </div>

@@ -61,15 +61,12 @@
                 @default {
                     @if (returnedPaid && polling()) {
                         Confirming your payment...
-                    } @else if (redirecting() || polling()) {
+                    } @else if (redirecting()) {
                         Taking you to the payment page...
-                    } @else if (canPay()) {
-                        <div class="is-flex is-justify-content-space-between is-align-items-center is-flex-wrap-wrap">
-                            <span class="mr-3">Your items are reserved for 30 minutes. Pay by card to complete your order.</span>
-                            <button type="button" class="button is-primary" (click)="pay()" [disabled]="redirecting()">Pay by card</button>
-                        </div>
+                    } @else if (order.failureReason) {
+                        {{ order.failureReason }}
                     } @else {
-                        Preparing your payment...
+                        Your items are reserved. Please choose how you'd like to pay below.
                     }
                 }
             }
@@ -77,6 +74,45 @@
                 <p class="mt-2">This is taking longer than usual. Please refresh the page in a minute.</p>
             }
         </div>
+
+        @if (order.status === 'AwaitingPayment' && !(returnedPaid && polling())) {
+            <h3 class="subtitle is-4 mb-3">Payment</h3>
+            <div class="columns">
+                <div class="column is-6-desktop">
+                    <div class="card payment-options">
+                        <div class="card-content">
+                            <div class="buttons">
+                                <button type="button" class="button is-primary pay-card" (click)="payByCard()" [disabled]="redirecting()" [class.is-loading]="redirecting()">
+                                    <i class="fa-regular fa-credit-card mr-2" aria-hidden="true"></i>
+                                    Pay by card
+                                </button>
+                                <button type="button" class="button pay-bank" [class.is-link]="showBank()" (click)="showBank.set(true)" [disabled]="redirecting()">
+                                    <i class="fa-solid fa-building-columns mr-2" aria-hidden="true"></i>
+                                    Bank transfer
+                                </button>
+                            </div>
+                            <p class="is-size-7 has-text-grey">
+                                Card payments go through Stripe:
+                                @for (brand of cardBrands; track brand.name) {
+                                    <img class="card-brand" [src]="brand.src" [alt]="brand.name" loading="lazy" height="16" />
+                                }
+                            </p>
+                            @if (showBank()) {
+                                <div class="bank-details mt-4" role="region" aria-label="Bank transfer details">
+                                    <p class="mb-2">Please transfer <b>{{ order.total | price }}</b> to:</p>
+                                    <img src="/images/nab-logo.png" alt="NAB" height="32" />
+                                    <p>BSB: <b>{{ bank.bsb }}</b></p>
+                                    <p>Account no: <b>{{ bank.accountNumber }}</b></p>
+                                    <p>Account name: <b>{{ bank.accountName }}</b></p>
+                                    <p class="has-text-weight-bold mt-2">Please quote your order number {{ order.orderNumber }} as the payment reference.</p>
+                                    <p class="is-size-7 has-text-grey mt-1">Your items stay reserved. We'll email you when we receive your payment.</p>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
 
         <div class="columns">
             <div class="column is-9-desktop">

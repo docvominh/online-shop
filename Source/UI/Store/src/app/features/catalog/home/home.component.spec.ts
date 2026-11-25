@@ -19,8 +19,8 @@ describe('HomeComponent', () => {
     afterEach(() => http.verify());
 
     const products: ProductSummary[] = [
-        { id: 'p1', friendlyUrl: 'fuse', name: 'Fuse', productImage: 'x.png', price: 10 },
-        { id: 'p2', friendlyUrl: 'misc', name: 'Misc', productImage: 'y.png', price: 5 },
+        { id: 'p1', friendlyUrl: 'fuse', name: 'Fuse', productImage: 'x.png', price: 10, available: 1 },
+        { id: 'p2', friendlyUrl: 'misc', name: 'Misc', productImage: 'y.png', price: 5, available: 1 },
     ];
 
     it('shows the newest products', async () => {

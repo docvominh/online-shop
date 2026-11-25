@@ -20,12 +20,18 @@ export class ProductDetailComponent {
     private readonly catalog = inject(CatalogService);
     private readonly title = inject(Title);
     private readonly cart = inject(CartService);
-    readonly maxQuantity = MAX_QUANTITY;
     readonly product = signal<ProductDetail | null>(null);
     readonly error = signal('');
     readonly message = signal<{ type: 'success' | 'danger'; text: string } | null>(null);
     // An admin's draft preview can't be bought: checkout only takes published products.
     readonly canBuy = computed(() => !!this.product() && !this.product()!.draft);
+    // What can still go in the cart: the units available, less what the cart already holds. Order.Api checks it again.
+    readonly maxAddable = computed(() => {
+        const product = this.product();
+        if (!product) return 0;
+        const inCart = this.cart.items().find(item => item.id === product.id)?.quantity ?? 0;
+        return Math.max(0, Math.min(MAX_QUANTITY, product.available - inCart));
+    });
     quantity = 1;
 
     constructor() {
@@ -50,14 +56,18 @@ export class ProductDetailComponent {
     }
 
     step(delta: number): void {
-        this.quantity = Math.min(MAX_QUANTITY, Math.max(0, (Math.trunc(Number(this.quantity)) || 0) + delta));
+        this.quantity = Math.min(this.maxAddable(), Math.max(0, (Math.trunc(Number(this.quantity)) || 0) + delta));
     }
 
     addToCart(): void {
-        if (!this.canBuy()) return;
+        if (!this.canBuy() || this.maxAddable() === 0) return;
         const quantity = Number(this.quantity);
         if (!Number.isInteger(quantity) || quantity <= 0 || quantity > MAX_QUANTITY) {
             this.message.set({ type: 'danger', text: `Quantity must be between 1 and ${MAX_QUANTITY}.` });
+            return;
+        }
+        if (quantity > this.maxAddable()) {
+            this.message.set({ type: 'danger', text: `Only ${this.maxAddable()} more available.` });
             return;
         }
         this.cart.add(this.product()!.id, quantity);

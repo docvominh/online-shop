@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Moq;
 
 using Order.Api;
+using Order.Api.Domain;
 using Order.Api.Features.Orders;
 using Order.Api.Saga;
 
@@ -30,6 +31,7 @@ public sealed class OrderServiceTests
     public async Task SetUpAsync()
     {
         db.Products.AddRange(NewProduct(Cable, "Cable", 25m), NewProduct(Switch, "Switch", 12.5m), NewProduct(Retired, "Old", 5m, published: false));
+        db.Stocks.AddRange(new ProductStock(Cable, 10, DateTimeOffset.UtcNow), new ProductStock(Switch, 3, DateTimeOffset.UtcNow));
         await db.SaveChangesAsync();
         sut = new OrderService(db, publishEndpoint.Object);
     }
@@ -46,6 +48,7 @@ public sealed class OrderServiceTests
         // Assert
         quote.Items.Select(l => (l.ProductId, l.Quantity, l.Subtotal)).ShouldBe([(Switch, 3, 37.5m), (Cable, 1, 25m)]);
         quote.Items[1].FriendlyUrl.ShouldBe("cable");
+        quote.Items.Select(l => l.Available).ShouldBe([3, 10]);
         quote.Subtotal.ShouldBe(62.5m);
         quote.GstTax.ShouldBe(6.25m);
         quote.ShippingFee.ShouldBe(14m);
@@ -109,6 +112,65 @@ public sealed class OrderServiceTests
     public static IEnumerable<object[]> UnavailableProducts => [[Guid.NewGuid()], [Retired]];
 
     [TestMethod]
+    public async Task QuoteAsync_ShouldStillPriceAShortLine_WithWhatIsAvailable()
+    {
+        // Arrange
+        CartItem[] items = [new (Switch, 5)];
+
+        // Act
+        var quote = await sut.QuoteAsync(items, CancellationToken.None);
+
+        // Assert
+        var line = quote.Items.ShouldHaveSingleItem();
+        line.Quantity.ShouldBe(5);
+        line.Available.ShouldBe(3);
+    }
+
+    [TestMethod]
+    public async Task CheckoutAsync_ShouldAccept_ExactlyWhatIsAvailable()
+    {
+        // Arrange
+        var request = new CheckoutRequest([new CartItem(Switch, 2), new CartItem(Switch, 1)], Address());
+
+        // Act
+        var orderId = await sut.CheckoutAsync(request, CancellationToken.None);
+
+        // Assert
+        (await db.Orders.SingleAsync()).Id.ShouldBe(orderId);
+    }
+
+    [TestMethod]
+    public async Task CheckoutAsync_ShouldReject_MoreThanIsAvailable_WithoutSavingOrPublishing()
+    {
+        // Arrange
+        var request = new CheckoutRequest([new CartItem(Cable, 1), new CartItem(Switch, 4)], Address());
+
+        // Act
+        var checkout = () => sut.CheckoutAsync(request, CancellationToken.None);
+
+        // Assert
+        (await checkout.ShouldThrowAsync<OutOfStockException>()).Message.ShouldBe("Not enough stock for: Switch. Please review your cart.");
+        (await db.Orders.AnyAsync()).ShouldBeFalse();
+        publishEndpoint.VerifyNoOtherCalls();
+    }
+
+    [TestMethod]
+    public async Task CheckoutAsync_ShouldReject_ProductWithoutStock()
+    {
+        // Arrange
+        var noStock = Guid.NewGuid();
+        db.Products.Add(NewProduct(noStock, "Breaker"));
+        await db.SaveChangesAsync();
+        var request = new CheckoutRequest([new CartItem(noStock, 1)], Address());
+
+        // Act
+        var checkout = () => sut.CheckoutAsync(request, CancellationToken.None);
+
+        // Assert
+        (await checkout.ShouldThrowAsync<OutOfStockException>()).Message.ShouldContain("Breaker");
+    }
+
+    [TestMethod]
     public async Task GetAsync_ShouldReturnSagaStatus_CustomerAndLines()
     {
         // Arrange
@@ -145,6 +207,35 @@ public sealed class OrderServiceTests
         order.ShouldNotBeNull();
         order.Status.ShouldBe("Submitted");
         order.PaymentUrl.ShouldBeNull();
+    }
+
+    [TestMethod]
+    public async Task PayByCardAsync_ShouldAskTheSagaForACardSession()
+    {
+        // Arrange
+        var orderId = await sut.CheckoutAsync(new CheckoutRequest([new CartItem(Cable, 1)], Address()), CancellationToken.None);
+        publishEndpoint.Invocations.Clear();
+
+        // Act
+        var found = await sut.PayByCardAsync(orderId, CancellationToken.None);
+
+        // Assert
+        found.ShouldBeTrue();
+        publishEndpoint.Verify(p => p.Publish(new PayByCard(orderId), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [TestMethod]
+    public async Task PayByCardAsync_ShouldReturnFalse_ForUnknownOrder()
+    {
+        // Arrange
+        var orderId = Guid.NewGuid();
+
+        // Act
+        var found = await sut.PayByCardAsync(orderId, CancellationToken.None);
+
+        // Assert
+        found.ShouldBeFalse();
+        publishEndpoint.VerifyNoOtherCalls();
     }
 
     [TestMethod]

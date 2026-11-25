@@ -1,11 +1,11 @@
-import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { BUSINESS, PricePipe, trackingUrl } from '@shop/shared';
 import { OrderLinesComponent } from '../order-lines/order-lines.component';
 import { OrderTotalsComponent } from '../order-totals/order-totals.component';
 import { OrderDetail, OrderStatus } from '../order.models';
 import { OrderService } from '../order.service';
-import { trackingUrl } from '@shop/shared';
 
 // Sends the browser to Stripe; wrapped so tests can replace it.
 export const browser = { assign: (url: string) => window.location.assign(url) };
@@ -16,45 +16,57 @@ export const MAX_POLLS = 30;
 
 const FINAL: readonly OrderStatus[] = ['Paid', 'Shipped', 'Done', 'Rejected', 'Cancelled'];
 
-// The order a guest reaches by its link. After checkout (?pay=1) it waits for the payment page and goes straight to
-// Stripe; back from Stripe (?payment=success) it waits for the webhook to mark the order paid.
+export const CARD_BRANDS = [
+    { name: 'Visa', src: 'https://js.stripe.com/v3/fingerprinted/img/visa-729c05c240c4bdb47b03ac81d9945bfe.svg' },
+    { name: 'MasterCard', src: 'https://js.stripe.com/v3/fingerprinted/img/mastercard-4d8844094130711885b5e41b28c9848f.svg' },
+    { name: 'American Express', src: 'https://js.stripe.com/v3/fingerprinted/img/amex-a49b82f46c5cd6a96a6e418a6ca1717c.svg' },
+];
+
+// The order a guest reaches by its link, right after checkout or later from the email. While the order awaits
+// payment it offers card (a Stripe Checkout session opened on request) or bank transfer (the shop's details; the admin
+// marks the order paid once the money arrives). Back from Stripe (?payment=success) it waits for the webhook.
 @Component({
     selector: 'app-order-detail',
     standalone: true,
-    imports: [RouterLink, OrderLinesComponent, OrderTotalsComponent],
+    imports: [RouterLink, PricePipe, OrderLinesComponent, OrderTotalsComponent],
     templateUrl: './order-detail.component.html',
 })
 export class OrderDetailComponent {
     private readonly orders = inject(OrderService);
-    private readonly router = inject(Router);
     private readonly route = inject(ActivatedRoute).snapshot;
     readonly orderId = this.route.paramMap.get('orderId')!;
-    // Read once, then dropped from the URL, so a reload or Back from Stripe never redirects again.
-    private readonly autoPay = this.route.queryParamMap.get('pay') === '1';
     readonly returnedPaid = this.route.queryParamMap.get('payment') === 'success';
+    readonly bank = BUSINESS.bank;
+    readonly cardBrands = CARD_BRANDS;
+    readonly trackingUrl = trackingUrl;
     readonly order = signal<OrderDetail | null>(null);
     readonly error = signal('');
     readonly polling = signal(false);
     readonly timedOut = signal(false);
+    // Pay by card was clicked: waiting for the Stripe page, then going there.
     readonly redirecting = signal(false);
-    readonly canPay = computed(() => this.order()?.status === 'AwaitingPayment' && !!this.order()?.paymentUrl);
-    readonly trackingUrl = trackingUrl;
+    readonly showBank = signal(false);
     private polls = 0;
     private timer?: ReturnType<typeof setTimeout>;
 
     constructor() {
         inject(DestroyRef).onDestroy(() => clearTimeout(this.timer));
-        if (this.autoPay) {
-            this.router.navigate([], { relativeTo: inject(ActivatedRoute), queryParams: { pay: null }, queryParamsHandling: 'merge', replaceUrl: true });
-        }
         this.load();
     }
 
-    pay(): void {
-        const url = this.order()?.paymentUrl;
-        if (!url) return;
+    async payByCard(): Promise<void> {
+        if (this.redirecting()) return;
         this.redirecting.set(true);
-        browser.assign(url);
+        this.error.set('');
+        try {
+            await this.orders.payByCard(this.orderId);
+            // The saga clears any old payment page first, so the next read is the session for this click.
+            this.polls = 0;
+            this.schedule();
+        } catch {
+            this.redirecting.set(false);
+            this.error.set('Unable to start card payment. Please try again.');
+        }
     }
 
     private async load(): Promise<void> {
@@ -63,14 +75,17 @@ export class OrderDetailComponent {
             const order = await this.orders.order(this.orderId);
             this.order.set(order);
             this.error.set('');
-            if (this.autoPay && this.canPay()) {
+            if (this.redirecting() && order.status === 'AwaitingPayment' && order.paymentUrl) {
                 this.polling.set(false);
-                this.pay();
+                browser.assign(order.paymentUrl);
                 return;
             }
+            // Card payment could not start (the reason is shown), or the order moved on.
+            if (this.redirecting() && (order.failureReason || order.status !== 'AwaitingPayment')) this.redirecting.set(false);
             this.scheduleIfWaiting(order);
         } catch (error) {
             this.polling.set(false);
+            this.redirecting.set(false);
             this.error.set(
                 error instanceof HttpErrorResponse && error.status === 404
                     ? 'Order not found. Please check the link.'
@@ -79,17 +94,22 @@ export class OrderDetailComponent {
         }
     }
 
-    // Polls while the saga still has a step to take that this page is waiting for.
+    // Polls while the saga still has a step to take that this page is waiting for: the stock check, the Stripe page
+    // after Pay by card, or the payment after coming back from Stripe.
     private scheduleIfWaiting(order: OrderDetail): void {
-        // Not final, and either no payment page yet or back from Stripe before its webhook arrived.
-        const waiting = !FINAL.includes(order.status) && (!order.paymentUrl || this.returnedPaid);
+        const waiting = !FINAL.includes(order.status) && (order.status === 'Submitted' || this.redirecting() || this.returnedPaid);
         if (waiting && this.polls < MAX_POLLS) {
-            this.polls++;
-            this.polling.set(true);
-            this.timer = setTimeout(() => this.load(), POLL_INTERVAL_MS);
+            this.schedule();
         } else {
             this.polling.set(false);
             this.timedOut.set(waiting);
+            this.redirecting.set(false);
         }
+    }
+
+    private schedule(): void {
+        this.polls++;
+        this.polling.set(true);
+        this.timer = setTimeout(() => this.load(), POLL_INTERVAL_MS);
     }
 }

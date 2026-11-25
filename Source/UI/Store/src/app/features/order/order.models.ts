@@ -8,6 +8,8 @@ export interface CartLine {
     unitPrice: number;
     quantity: number;
     subtotal: number;
+    // Units available now: only in a quote (null on a placed order). A line asking for more can't be checked out.
+    available?: number | null;
 }
 
 export interface Totals {

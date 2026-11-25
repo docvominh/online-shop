@@ -12,6 +12,8 @@ public static class OrderStatus
     {
         // The saga row appears a moment after checkout, once the broker delivers OrderSubmitted.
         null => "Submitted",
+        // Lasts a moment while Payment closes the card session; the order may still turn out paid.
+        "Cancelling" => "AwaitingPayment",
         Paid when order.CompletedOn is not null => "Done",
         Paid when order.ShippedOn is not null => "Shipped",
         var state => state

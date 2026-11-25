@@ -8,7 +8,7 @@ import { CartComponent } from './cart.component';
 
 describe('CartComponent', () => {
     let http: HttpTestingController;
-    const line = (productId: string, quantity = 1) => ({
+    const line = (productId: string, quantity = 1, available = 10) => ({
         productId,
         friendlyUrl: productId,
         name: productId,
@@ -17,6 +17,7 @@ describe('CartComponent', () => {
         unitPrice: 10,
         quantity,
         subtotal: 10 * quantity,
+        available,
     });
     const quoteOf = (...items: ReturnType<typeof line>[]): CartQuote => ({ items, subtotal: 10, gstTax: 1, shippingFee: 14, total: 25 });
 
@@ -60,6 +61,32 @@ describe('CartComponent', () => {
         expect(component.quote()?.items[0].quantity).toBe(3);
     });
 
+    it('flags a line asking for more than is available and blocks checkout', async () => {
+        const { fixture, component } = await render([{ id: 'p1', quantity: 4 }]);
+        await flushQuote(fixture, quoteOf(line('p1', 4, 2)));
+        fixture.detectChanges();
+        const element = fixture.nativeElement as HTMLElement;
+
+        expect(component.hasShortLine()).toBeTrue();
+        expect(element.textContent).toContain('Only 2 left');
+        expect(element.querySelector<HTMLButtonElement>('button[type="submit"]')!.disabled).toBeTrue();
+        await component.checkout();
+        http.expectNone('/api/orders');
+    });
+
+    it('caps a quantity at what is available', async () => {
+        const { fixture, component } = await render([{ id: 'p1', quantity: 1 }]);
+        await flushQuote(fixture, quoteOf(line('p1', 1, 3)));
+
+        component.setQuantity('p1', '9');
+
+        expect(TestBed.inject(CartService).items()).toEqual([{ id: 'p1', quantity: 3 }]);
+        fixture.detectChanges();
+        http.expectOne('/api/orders/quote').flush(quoteOf(line('p1', 3, 3)));
+        await fixture.whenStable();
+        expect(component.hasShortLine()).toBeFalse();
+    });
+
     it('removes products the quote left out, and says so', async () => {
         const { fixture, component } = await render([
             { id: 'p1', quantity: 1 },
@@ -86,7 +113,7 @@ describe('CartComponent', () => {
         await checkout;
 
         expect(TestBed.inject(CartService).items()).toEqual([]);
-        expect(navigate).toHaveBeenCalledWith(['/order', 'o1'], { queryParams: { pay: 1 } });
+        expect(navigate).toHaveBeenCalledWith(['/order', 'o1']);
     });
 
     it('shows address errors by field and keeps the cart', async () => {

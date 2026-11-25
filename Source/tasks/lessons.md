@@ -14,3 +14,18 @@
   real dev order. I restored it from its sibling rows.
 - **Rule:** use a shell function (`pg() { …; }`), not a command in a variable. Run and check the setup step on its own
   before any call that writes, and note the original values first so they can be restored exactly.
+
+## Give each service's consumer of a shared event its own class name
+- **Mistake (2026-11-25):** Product.Api and Order.Api both had a `StockChangedConsumer`. MassTransit's kebab-case
+  formatter names the queue after the class, so both services bound one `stock-changed` queue and each got only some
+  of the messages. Unit tests (one service at a time) couldn't see it; only the end-to-end run did.
+- **Rule:** when a second service consumes an event, prefix the consumer with the service (`CatalogStockChangedConsumer`,
+  `OrderStockChangedConsumer`) and check `rabbitmqctl list_queues name consumers` shows one consumer per queue. If a
+  queue was created under the wrong name, delete it and its exchange, or it keeps collecting messages nobody reads.
+- Also (again): `C="curl -sk"; $C ...` fails under zsh. Use a function, as in the dev-database lesson above.
+
+## Check what an action really does before telling the user to use it for cleanup
+- **Correction (2026-11-25):** I told the user to delete test order #1022 in Admin to clean it up. Delete only hid the
+  order; the saga never heard, so its reserved stock (and its Stripe link) stayed. The user found it.
+- **Rule:** before suggesting a UI action as cleanup or remediation, read its handler end to end and confirm it
+  undoes what was done (reservations, payment sessions, messages). If it doesn't, say so and give the real way.

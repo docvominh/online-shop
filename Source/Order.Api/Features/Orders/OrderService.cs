@@ -10,11 +10,17 @@ namespace Order.Api.Features.Orders;
 
 public interface IOrderService
 {
-    // Prices the cart; unknown and unpublished products are left out.
+    // Prices the cart; unknown and unpublished products are left out. Each line says how many units are available.
     public Task<CartQuote> QuoteAsync(IReadOnlyList<CartItem> items, CancellationToken cancellationToken);
 
-    // Saves the order and starts the checkout saga. Throws UnavailableProductsException for unknown or unpublished products.
+    // Saves the order and starts the checkout saga. Throws UnavailableProductsException for unknown or unpublished products,
+    // and OutOfStockException when a line wants more than is available (Order's copy of Inventory's stock; the saga's
+    // reservation is still the final check).
     public Task<Guid> CheckoutAsync(CheckoutRequest request, CancellationToken cancellationToken);
+
+    // The customer chose to pay by card: the saga has Payment open a Stripe session, whose URL then appears on the order
+    // (GetAsync). False when there is no such order; the saga ignores it unless the order is awaiting payment.
+    public Task<bool> PayByCardAsync(Guid orderId, CancellationToken cancellationToken);
 
     // Null when there is no such order.
     public Task<OrderResponse?> GetAsync(Guid orderId, CancellationToken cancellationToken);
@@ -25,9 +31,16 @@ public sealed class OrderService(OrderDbContext db, IPublishEndpoint publishEndp
     public async Task<CartQuote> QuoteAsync(IReadOnlyList<CartItem> items, CancellationToken cancellationToken)
     {
         var lines = await PriceAsync(items, cancellationToken);
+        var available = await AvailableAsync(lines, cancellationToken);
         var totals = OrderTotals.Calculate(lines.Select(line => line.Priced).ToList());
 
-        return new CartQuote(lines.Select(CartLine.From).ToList(), totals.Subtotal, totals.GstTax, totals.ShippingFee, totals.Total);
+        return new CartQuote(
+            lines.Select(line => CartLine.From(line) with { Available = available[line.ProductId] }).ToList(),
+            totals.Subtotal,
+            totals.GstTax,
+            totals.ShippingFee,
+            totals.Total
+        );
     }
 
     public async Task<Guid> CheckoutAsync(CheckoutRequest request, CancellationToken cancellationToken)
@@ -37,6 +50,14 @@ public sealed class OrderService(OrderDbContext db, IPublishEndpoint publishEndp
         if (lines.Count != request.Items.Select(item => item.ProductId).Distinct().Count())
         {
             throw new UnavailableProductsException();
+        }
+
+        var available = await AvailableAsync(lines, cancellationToken);
+        var outOfStock = lines.Where(line => line.Quantity > available[line.ProductId]).Select(line => line.Name).ToList();
+
+        if (outOfStock.Count > 0)
+        {
+            throw new OutOfStockException(outOfStock);
         }
 
         var order = new Domain.Order(Guid.NewGuid(), request.Customer.ToDomain(), lines);
@@ -52,6 +73,20 @@ public sealed class OrderService(OrderDbContext db, IPublishEndpoint publishEndp
         await db.SaveChangesAsync(cancellationToken);
 
         return order.Id;
+    }
+
+    public async Task<bool> PayByCardAsync(Guid orderId, CancellationToken cancellationToken)
+    {
+        if (!await db.Orders.AnyAsync(o => o.Id == orderId, cancellationToken))
+        {
+            return false;
+        }
+
+        // Through the outbox, so a click is never lost between the request and the broker.
+        await publishEndpoint.Publish(new PayByCard(orderId), cancellationToken);
+        await db.SaveChangesAsync(cancellationToken);
+
+        return true;
     }
 
     public async Task<OrderResponse?> GetAsync(Guid orderId, CancellationToken cancellationToken)
@@ -81,6 +116,15 @@ public sealed class OrderService(OrderDbContext db, IPublishEndpoint publishEndp
             order.ShippingFee,
             order.Total
         );
+    }
+
+    // Units available per line's product; 0 for a product Inventory has no stock for.
+    private async Task<Dictionary<Guid, int>> AvailableAsync(List<OrderLine> lines, CancellationToken cancellationToken)
+    {
+        var ids = lines.Select(line => line.ProductId).ToList();
+        var stocks = await db.Stocks.Where(stock => ids.Contains(stock.ProductId)).ToDictionaryAsync(stock => stock.ProductId, stock => stock.Available, cancellationToken);
+
+        return ids.ToDictionary(id => id, id => stocks.GetValueOrDefault(id));
     }
 
     // One line per published product at its current price, in cart order; a product added twice becomes one line.

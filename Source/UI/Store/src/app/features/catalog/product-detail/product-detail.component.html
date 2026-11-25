@@ -25,20 +25,36 @@
                     } @else {
                         <span class="price">{{ product.price | price }}</span>
                     }
+                    <p class="stock mt-2" [class.has-text-success]="product.available > 0" [class.has-text-danger]="product.available === 0">
+                        {{ product.available > 0 ? product.available + ' in stock' : 'Out of stock' }}
+                    </p>
 
-                    <!-- The main action: quantity and a large brand-red button, full width on phones. Checkout refuses drafts. -->
+                    <!-- The main action: quantity and a large brand-red button, full width on phones. Checkout refuses drafts.
+                         Disabled when nothing more can be added: out of stock, or the cart already holds all of it. -->
                     @if (canBuy()) {
                         <div class="buy mt-4">
                             <div class="quantity">
-                                <button type="button" class="button decrease" (click)="step(-1)" aria-label="Decrease quantity">−</button>
-                                <input class="input" type="number" min="1" [max]="maxQuantity" step="1" [(ngModel)]="quantity" aria-label="Quantity" />
-                                <button type="button" class="button increase" (click)="step(1)" aria-label="Increase quantity">+</button>
+                                <button type="button" class="button decrease" [disabled]="maxAddable() === 0" (click)="step(-1)" aria-label="Decrease quantity">−</button>
+                                <input
+                                    class="input"
+                                    type="number"
+                                    min="1"
+                                    [max]="maxAddable()"
+                                    step="1"
+                                    [(ngModel)]="quantity"
+                                    [disabled]="maxAddable() === 0"
+                                    aria-label="Quantity"
+                                />
+                                <button type="button" class="button increase" [disabled]="maxAddable() === 0" (click)="step(1)" aria-label="Increase quantity">+</button>
                             </div>
-                            <button type="button" class="button is-primary add-to-cart" (click)="addToCart()">
+                            <button type="button" class="button is-primary add-to-cart" [disabled]="maxAddable() === 0" (click)="addToCart()">
                                 <i class="fa-solid fa-cart-shopping mr-2" aria-hidden="true"></i>
-                                Add to cart
+                                {{ product.available === 0 ? 'Out of stock' : 'Add to cart' }}
                             </button>
                         </div>
+                        @if (product.available > 0 && maxAddable() === 0) {
+                            <p class="help mt-2">All available units are already in your cart.</p>
+                        }
                     }
                     @if (message(); as message) {
                         <p class="help mt-2" [class.is-success]="message.type === 'success'" [class.is-danger]="message.type === 'danger'" role="status">

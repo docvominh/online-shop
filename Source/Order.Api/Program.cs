@@ -20,8 +20,10 @@ builder.Services.AddMessaging<OrderDbContext>(
     bus =>
     {
         bus.AddConsumer<ProductUpdatedConsumer>();
+        bus.AddConsumer<OrderStockChangedConsumer>();
         bus.AddConsumer<OrderSubmittedEmailConsumer>();
         bus.AddConsumer<OrderPaidEmailConsumer>();
+        bus.AddConsumer<PaidOrderRestoreConsumer>();
         bus.AddConsumer<OrderShippedEmailConsumer>();
         bus.AddSagaStateMachine<OrderStateMachine, OrderState>()
             .EntityFrameworkRepository(repository =>

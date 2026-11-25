@@ -21,6 +21,7 @@ builder.Services.AddMessaging<InventoryDbContext>(
 // The stock pages need an Admin access token from Identity.Api (Authentication:Schemes:Bearer).
 builder.Services.AddAccessTokens();
 
+builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<IStockService, StockService>();
 builder.Services.AddControllers();
 builder.Services.AddProblemDetails();

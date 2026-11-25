@@ -1,10 +1,10 @@
-import { Component, effect, inject, signal, untracked } from '@angular/core';
+import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { CartItem, CartService, MAX_QUANTITY } from '../../../core/cart.service';
 import { AddressFormComponent, PricePipe, ShippingAddress, addressErrors, emptyAddress } from '@shop/shared';
 import { OrderTotalsComponent } from '../order-totals/order-totals.component';
-import { CartQuote } from '../order.models';
+import { CartLine, CartQuote } from '../order.models';
 import { OrderService } from '../order.service';
 
 @Component({
@@ -18,8 +18,9 @@ export class CartComponent {
     private readonly orders = inject(OrderService);
     private readonly router = inject(Router);
     readonly cart = inject(CartService);
-    readonly maxQuantity = MAX_QUANTITY;
     readonly quote = signal<CartQuote | null>(null);
+    // A line asking for more than is available blocks checkout; Order.Api would refuse it anyway.
+    readonly hasShortLine = computed(() => !!this.quote()?.items.some(line => this.isShort(line)));
     readonly busy = signal(false);
     readonly error = signal('');
     readonly notice = signal('');
@@ -36,13 +37,24 @@ export class CartComponent {
         });
     }
 
+    isShort(line: CartLine): boolean {
+        return line.available != null && line.quantity > line.available;
+    }
+
+    // The most this line can be set to: what's available, within the cart's limit.
+    maxFor(line: CartLine): number {
+        return Math.min(MAX_QUANTITY, line.available ?? MAX_QUANTITY);
+    }
+
     setQuantity(productId: string, value: unknown): void {
-        const quantity = Math.min(MAX_QUANTITY, Math.max(1, Math.trunc(Number(value)) || 1));
+        const line = this.quote()?.items.find(item => item.productId === productId);
+        const max = line ? this.maxFor(line) : MAX_QUANTITY;
+        const quantity = Math.min(max, Math.max(1, Math.trunc(Number(value)) || 1));
         this.cart.setQuantity(productId, quantity);
     }
 
     async checkout(): Promise<void> {
-        if (this.busy()) return;
+        if (this.busy() || this.hasShortLine()) return;
         this.busy.set(true);
         this.error.set('');
         this.fieldErrors.set({});
@@ -50,8 +62,8 @@ export class CartComponent {
             const orderId = await this.orders.checkout(this.cart.items(), this.address);
             // The order is placed, so the cart is done with.
             this.cart.clear();
-            // pay=1: the order page goes straight on to Stripe once the payment page is ready.
-            await this.router.navigate(['/order', orderId], { queryParams: { pay: 1 } });
+            // The order page offers card or bank transfer once the stock is reserved.
+            await this.router.navigate(['/order', orderId]);
         } catch (error) {
             this.showCheckoutErrors(error);
         } finally {

@@ -14,8 +14,8 @@ using Shared.Web;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddDatabase<ProductDbContext>(builder.Configuration);
-// Product only publishes (ProductUpdated); it has no consumers yet.
-builder.Services.AddMessaging<ProductDbContext>(builder.Configuration, _ => { });
+// Product publishes ProductUpdated and keeps a copy of Inventory's stock for the store (StockChanged).
+builder.Services.AddMessaging<ProductDbContext>(builder.Configuration, bus => bus.AddConsumer<CatalogStockChangedConsumer>());
 
 // Admin calls need an Admin access token from Identity.Api (Authentication:Schemes:Bearer).
 builder.Services.AddAccessTokens();

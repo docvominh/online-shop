@@ -36,6 +36,11 @@ public class ManagerOrderController(IManagerOrderService orderService) : Control
     public Task<ActionResult<ManagedOrder>> Complete(int orderNumber, CancellationToken cancellationToken) =>
         ChangeAsync(() => orderService.CompleteAsync(orderNumber, cancellationToken));
 
+    // A bank transfer arrived. 409 unless the order is awaiting payment.
+    [HttpPost("{orderNumber:int}/mark-paid")]
+    public Task<ActionResult<ManagedOrder>> MarkPaid(int orderNumber, CancellationToken cancellationToken) =>
+        ChangeAsync(() => orderService.MarkPaidAsync(orderNumber, cancellationToken));
+
     [HttpDelete("{orderNumber:int}")]
     public async Task<IActionResult> Delete(int orderNumber, CancellationToken cancellationToken) =>
         await orderService.DeleteAsync(orderNumber, cancellationToken) ? NoContent() : NotFound();

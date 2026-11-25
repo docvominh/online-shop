@@ -223,4 +223,18 @@ public sealed class OrderTests
         // Assert
         order.Deleted.ShouldBeTrue();
     }
+
+    [TestMethod]
+    public void Restore_ShouldShowADeletedOrderAgain()
+    {
+        // Arrange
+        var order = NewOrder();
+        order.Delete();
+
+        // Act
+        order.Restore();
+
+        // Assert
+        order.Deleted.ShouldBeFalse();
+    }
 }

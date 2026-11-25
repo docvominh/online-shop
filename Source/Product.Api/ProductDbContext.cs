@@ -14,6 +14,8 @@ public class ProductDbContext(DbContextOptions<ProductDbContext> options) : DbCo
 
     public DbSet<ProductFile> ProductFiles => Set<ProductFile>();
 
+    public DbSet<ProductStock> Stocks => Set<ProductStock>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<Domain.Product>(product =>
@@ -58,6 +60,14 @@ public class ProductDbContext(DbContextOptions<ProductDbContext> options) : DbCo
                 file.Property(f => f.BlobName).HasMaxLength(300);
                 file.Property(f => f.Url).HasMaxLength(500);
                 file.Property(f => f.ContentType).HasMaxLength(100);
+            }
+        );
+
+        modelBuilder.Entity<ProductStock>(stock =>
+            {
+                stock.ToTable("ProductStocks");
+                stock.HasKey(s => s.ProductId);
+                stock.Property(s => s.ProductId).ValueGeneratedNever();
             }
         );
 

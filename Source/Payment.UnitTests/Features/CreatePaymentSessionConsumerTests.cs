@@ -23,7 +23,7 @@ public sealed class CreatePaymentSessionConsumerTests
     public async Task Consume_ShouldPublishSessionUrl()
     {
         // Arrange
-        paymentService.Setup(s => s.CreateSessionAsync(request, It.IsAny<CancellationToken>())).ReturnsAsync("https://checkout.stripe.test/cs_1");
+        paymentService.Setup(s => s.CreateSessionAsync(request, It.IsAny<Guid>(), It.IsAny<CancellationToken>())).ReturnsAsync("https://checkout.stripe.test/cs_1");
 
         // Act
         var harness = await ConsumeAsync();
@@ -34,10 +34,41 @@ public sealed class CreatePaymentSessionConsumerTests
     }
 
     [TestMethod]
+    public async Task Consume_ShouldPassTheMessageId_AsTheAttempt()
+    {
+        // Arrange
+        var attempts = new List<Guid>();
+        paymentService.Setup(s => s.CreateSessionAsync(request, It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .Callback<CreatePaymentSession, Guid, CancellationToken>((_, attempt, _) => attempts.Add(attempt))
+            .ReturnsAsync("https://checkout.stripe.test/cs_1");
+
+        // Act
+        var harness = await ConsumeAsync();
+
+        // Assert
+        var messageId = (await harness.Published.SelectAsync<CreatePaymentSession>().First()).Context.MessageId;
+        attempts.ShouldBe([messageId!.Value]);
+    }
+
+    [TestMethod]
+    public async Task Consume_ShouldPublishNothing_WhenTheOrderTurnsOutPaid()
+    {
+        // Arrange
+        paymentService.Setup(s => s.CreateSessionAsync(request, It.IsAny<Guid>(), It.IsAny<CancellationToken>())).ReturnsAsync((string?)null);
+
+        // Act
+        var harness = await ConsumeAsync();
+
+        // Assert
+        (await harness.Published.Any<PaymentSessionCreated>()).ShouldBeFalse();
+        (await harness.Published.Any<Fault<CreatePaymentSession>>()).ShouldBeFalse();
+    }
+
+    [TestMethod]
     public async Task Consume_ShouldFault_WhenStripeFails()
     {
         // Arrange
-        paymentService.Setup(s => s.CreateSessionAsync(request, It.IsAny<CancellationToken>())).ThrowsAsync(new Stripe.StripeException("down"));
+        paymentService.Setup(s => s.CreateSessionAsync(request, It.IsAny<Guid>(), It.IsAny<CancellationToken>())).ThrowsAsync(new Stripe.StripeException("down"));
 
         // Act
         var harness = await ConsumeAsync();

@@ -24,7 +24,8 @@ public sealed class OrderEmails(IEmailSender sender, IOptions<EmailOptions> emai
         SendAsync(
             order,
             $"{order.Customer.FirstName}, thank you for your order {order.OrderNumber}",
-            "We have received your order. Your items are reserved while you pay; we'll email you once the payment is through.",
+            "We have received your order. Pay by card or bank transfer from your order page; your items stay reserved until "
+            + "we receive your payment, and we'll email you once it's through.",
             cancellationToken
         );
 

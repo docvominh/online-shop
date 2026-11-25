@@ -3,7 +3,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { emptyAddress } from '@shop/shared';
-import { OrderEditComponent } from './order-edit.component';
+import { OrderEditComponent, markPaidPolling } from './order-edit.component';
 import { ManagedOrder, OrderStatus } from '../../manager.models';
 
 describe('OrderEditComponent', () => {
@@ -46,6 +46,80 @@ describe('OrderEditComponent', () => {
     afterEach(() => {
         http.match('/api/countries').forEach(request => request.flush([]));
         http.verify();
+    });
+
+    describe('mark as paid', () => {
+        const original = { ...markPaidPolling };
+        beforeEach(() => Object.assign(markPaidPolling, { intervalMs: 0, attempts: 3 }));
+        afterEach(() => Object.assign(markPaidPolling, original));
+
+        // Answers each reload as it is made; the component waits between them.
+        async function flushPolls(component: OrderEditComponent, ...orders: ManagedOrder[]) {
+            for (const order of orders) {
+                let requests = http.match('/api/manager/orders/1042');
+                for (let tick = 0; requests.length === 0 && tick < 20; tick++) {
+                    await new Promise(resolve => setTimeout(resolve));
+                    requests = http.match('/api/manager/orders/1042');
+                }
+                expect(requests.length).withContext('reload made').toBe(1);
+                requests[0].flush(order);
+            }
+            return component;
+        }
+
+        it('is offered only while the order awaits payment', async () => {
+            const component = await render(managed('AwaitingPayment'));
+            expect(component.canMarkPaid()).toBeTrue();
+        });
+
+        for (const status of ['Submitted', 'Paid', 'Shipped', 'Cancelled'] as const) {
+            it(`is not offered for a ${status} order`, async () => {
+                const component = await render(managed(status));
+                expect(component.canMarkPaid()).toBeFalse();
+            });
+        }
+
+        it('marks the order paid and waits for it to turn Paid', async () => {
+            const component = await render(managed('AwaitingPayment'));
+            component.confirmingPaid.set(true);
+
+            const marking = component.markPaid();
+            const request = http.expectOne('/api/manager/orders/1042/mark-paid');
+            expect(request.request.method).toBe('POST');
+            request.flush(managed('AwaitingPayment'));
+            await flushPolls(component, managed('AwaitingPayment'), managed('Paid'));
+            await marking;
+
+            expect(component.order()?.status).toBe('Paid');
+            expect(component.message()).toContain('Marked paid');
+            expect(component.confirmingPaid()).toBeFalse();
+            expect(component.canShip()).toBeTrue();
+        });
+
+        it('says to refresh when the order is not Paid yet after waiting', async () => {
+            const component = await render(managed('AwaitingPayment'));
+
+            const marking = component.markPaid();
+            http.expectOne('/api/manager/orders/1042/mark-paid').flush(managed('AwaitingPayment'));
+            await flushPolls(component, managed('AwaitingPayment'), managed('AwaitingPayment'), managed('AwaitingPayment'));
+            await marking;
+
+            expect(component.message()).toContain('Refresh the page in a moment');
+        });
+
+        it('shows why the order could not be marked paid', async () => {
+            const component = await render(managed('AwaitingPayment'));
+
+            const marking = component.markPaid();
+            http.expectOne('/api/manager/orders/1042/mark-paid').flush(
+                { detail: 'Only an order awaiting payment can be marked paid.' },
+                { status: 409, statusText: 'Conflict' },
+            );
+            await marking;
+
+            expect(component.error()).toBe('Only an order awaiting payment can be marked paid.');
+            expect(component.message()).toBe('');
+        });
     });
 
     it('allows shipping a paid order and editing its address', async () => {

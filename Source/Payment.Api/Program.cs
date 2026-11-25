@@ -12,7 +12,14 @@ using Stripe.Checkout;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddDatabase<PaymentDbContext>(builder.Configuration);
-builder.Services.AddMessaging<PaymentDbContext>(builder.Configuration, bus => bus.AddConsumer<CreatePaymentSessionConsumer>());
+builder.Services.AddMessaging<PaymentDbContext>(
+    builder.Configuration,
+    bus =>
+    {
+        bus.AddConsumer<CreatePaymentSessionConsumer>();
+        bus.AddConsumer<CancelPaymentSessionConsumer>();
+    }
+);
 
 builder.Services.AddOptions<StripeOptions>()
     .Bind(builder.Configuration.GetSection(StripeOptions.Section))

@@ -22,6 +22,7 @@ describe('ProductDetailComponent', () => {
         largeItem: false,
         tags: ['busbar'],
         draft: false,
+        available: 5,
     };
 
     async function render(detail: ProductDetail = product) {
@@ -73,13 +74,51 @@ describe('ProductDetailComponent', () => {
         expect(element.querySelector('.help.is-danger')?.textContent).toContain('between 1 and 1000');
     });
 
-    it('keeps the stepper within 0 and the maximum', async () => {
+    it('keeps the stepper within 0 and what is available', async () => {
         const { component } = await render();
         component.step(-5);
         expect(component.quantity).toBe(0);
-        component.quantity = 1000;
+        component.quantity = 5;
         component.step(1);
-        expect(component.quantity).toBe(1000);
+        expect(component.quantity).toBe(5);
+    });
+
+    it('shows the stock and disables add to cart when out of stock', async () => {
+        const { component, element } = await render({ ...product, available: 0 });
+        const button = element.querySelector<HTMLButtonElement>('.add-to-cart')!;
+        expect(element.querySelector('.stock')?.textContent?.trim()).toBe('Out of stock');
+        expect(button.disabled).toBeTrue();
+        expect(button.textContent).toContain('Out of stock');
+        expect(element.querySelector<HTMLButtonElement>('.increase')!.disabled).toBeTrue();
+        expect(element.querySelector<HTMLButtonElement>('.decrease')!.disabled).toBeTrue();
+
+        component.addToCart();
+
+        expect(TestBed.inject(CartService).items()).toEqual([]);
+    });
+
+    it('shows how many are in stock', async () => {
+        const { element } = await render();
+        expect(element.querySelector('.stock')?.textContent?.trim()).toBe('5 in stock');
+        expect(element.querySelector<HTMLButtonElement>('.add-to-cart')!.disabled).toBeFalse();
+    });
+
+    it('rejects more than is available, counting what is already in the cart', async () => {
+        localStorage.setItem(CART_STORAGE_KEY, JSON.stringify([{ id: 'p3', quantity: 3 }]));
+        const { component, fixture, element } = await render();
+        component.quantity = 3;
+        component.addToCart();
+        fixture.detectChanges();
+        expect(TestBed.inject(CartService).items()).toEqual([{ id: 'p3', quantity: 3 }]);
+        expect(element.querySelector('.help.is-danger')?.textContent).toContain('Only 2 more available');
+    });
+
+    it('disables add to cart once the cart holds every available unit', async () => {
+        localStorage.setItem(CART_STORAGE_KEY, JSON.stringify([{ id: 'p3', quantity: 5 }]));
+        const { component, element } = await render();
+        expect(component.maxAddable()).toBe(0);
+        expect(element.querySelector<HTMLButtonElement>('.add-to-cart')!.disabled).toBeTrue();
+        expect(element.textContent).toContain('All available units are already in your cart.');
     });
 
     it('shows not found for an unknown or unpublished product', async () => {
