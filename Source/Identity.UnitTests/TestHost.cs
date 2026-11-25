@@ -36,7 +36,8 @@ internal sealed partial class TestHost : IDisposable
         services.AddLogging();
         services.AddAuthentication();
         services.AddHttpContextAccessor();
-        services.AddUserStore(options => options.UseInMemoryDatabase(database));
+        services.AddDbContext<UserDbContext>(options => options.UseInMemoryDatabase(database));
+        services.AddUserStore();
         services.AddSingleton(Options.Create(new JwtOptions { Issuer = "https://identity.test", Audience = "online-shop" }));
         services.AddSingleton(Options.Create(new EmailOptions { ClientUrl = "https://store.test/" }));
         services.AddSingleton(Key);

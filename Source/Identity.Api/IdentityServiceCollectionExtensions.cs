@@ -7,10 +7,10 @@ namespace Identity.Api;
 
 public static class IdentityServiceCollectionExtensions
 {
-    // The user store and its rules, shared by Program and the tests so both use the same Identity options.
-    public static IServiceCollection AddUserStore(this IServiceCollection services, Action<DbContextOptionsBuilder> database)
+    // The user store and its rules (on a UserDbContext registered by the caller), shared by Program and the tests so both
+    // use the same Identity options.
+    public static IServiceCollection AddUserStore(this IServiceCollection services)
     {
-        services.AddDbContext<UserDbContext>(database);
         services
             .AddIdentityCore<AppUser>(options =>
                 {

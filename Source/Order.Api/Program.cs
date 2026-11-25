@@ -7,12 +7,14 @@ using Order.Api.Features.Orders;
 using Order.Api.Features.Products;
 using Order.Api.Saga;
 
+using Shared.Database;
 using Shared.Messaging;
 using Shared.Web;
 using Shared.Web.Email;
 
 var builder = WebApplication.CreateBuilder(args);
 
+builder.Services.AddDatabase<OrderDbContext>(builder.Configuration);
 builder.Services.AddMessaging<OrderDbContext>(
     builder.Configuration,
     bus =>

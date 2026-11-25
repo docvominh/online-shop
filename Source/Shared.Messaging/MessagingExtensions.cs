@@ -8,9 +8,9 @@ namespace Shared.Messaging;
 
 public static class MessagingExtensions
 {
-    // Registers the service's database and message broker with a transactional outbox, so a database change and the
-    // messages it causes are saved together and nothing is lost or sent twice if the service crashes in between.
-    //   ConnectionStrings:Database    PostgreSQL database of this service
+    // Registers the message broker with a transactional outbox in TDbContext (register it first, e.g. with AddDatabase),
+    // so a database change and the messages it causes are saved together and nothing is lost or sent twice if the
+    // service crashes in between.
     //   ConnectionStrings:ServiceBus  Azure Service Bus (Standard tier or higher: topics are needed); used when set
     //   ConnectionStrings:RabbitMq    amqp://user:password@host:5672; used otherwise (local development)
     public static IServiceCollection AddMessaging<TDbContext>(
@@ -19,8 +19,6 @@ public static class MessagingExtensions
         Action<IBusRegistrationConfigurator> configure
     ) where TDbContext : DbContext
     {
-        services.AddDbContext<TDbContext>(options => options.UseNpgsql(configuration.GetConnectionString("Database")));
-
         services.AddMassTransit(bus =>
             {
                 bus.SetKebabCaseEndpointNameFormatter();

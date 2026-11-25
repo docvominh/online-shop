@@ -7,11 +7,13 @@ using Product.Api.Features.Catalog;
 using Product.Api.Features.Files;
 using Product.Api.Features.Manage;
 
+using Shared.Database;
 using Shared.Messaging;
 using Shared.Web;
 
 var builder = WebApplication.CreateBuilder(args);
 
+builder.Services.AddDatabase<ProductDbContext>(builder.Configuration);
 // Product only publishes (ProductUpdated); it has no consumers yet.
 builder.Services.AddMessaging<ProductDbContext>(builder.Configuration, _ => { });
 

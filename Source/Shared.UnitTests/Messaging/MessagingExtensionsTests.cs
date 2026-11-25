@@ -13,7 +13,6 @@ namespace Shared.UnitTests.Messaging;
 [TestClass]
 public sealed class MessagingExtensionsTests
 {
-    private const string Database = "Host=localhost;Database=test";
     private const string RabbitMq = "amqp://guest:guest@localhost:5672";
     private const string ServiceBus = "Endpoint=sb://shop-test.servicebus.windows.net/;SharedAccessKeyName=RootManageSharedAccessKey;SharedAccessKey=a2V5";
 
@@ -71,7 +70,7 @@ public sealed class MessagingExtensionsTests
 
     private static IConfiguration Configuration(params (string Key, string Value)[] values) =>
         new ConfigurationBuilder()
-            .AddInMemoryCollection(values.Select(v => KeyValuePair.Create(v.Key, (string?)v.Value)).Append(KeyValuePair.Create("ConnectionStrings:Database", (string?)Database)))
+            .AddInMemoryCollection(values.Select(v => KeyValuePair.Create(v.Key, (string?)v.Value)))
             .Build();
 
     private sealed class TestDbContext(DbContextOptions<TestDbContext> options) : DbContext(options);

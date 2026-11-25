@@ -5,13 +5,14 @@ using Identity.Api;
 using Identity.Api.Features.Auth;
 using Identity.Api.Features.Keys;
 
-using Microsoft.EntityFrameworkCore;
+using Shared.Database;
 
 using Shared.Web.Email;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddUserStore(options => options.UseNpgsql(builder.Configuration.GetConnectionString("Database")));
+builder.Services.AddDatabase<UserDbContext>(builder.Configuration);
+builder.Services.AddUserStore();
 
 builder.Services.AddOptions<JwtOptions>().BindConfiguration(JwtOptions.Section).ValidateDataAnnotations().ValidateOnStart();
 builder.Services.AddOptions<EmailOptions>().BindConfiguration(EmailOptions.Section).ValidateDataAnnotations().ValidateOnStart();

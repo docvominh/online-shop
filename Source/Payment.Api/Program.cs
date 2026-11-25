@@ -3,6 +3,7 @@ using Microsoft.Extensions.Options;
 using Payment.Api;
 using Payment.Api.Features.Payments;
 
+using Shared.Database;
 using Shared.Messaging;
 
 using Stripe;
@@ -10,6 +11,7 @@ using Stripe.Checkout;
 
 var builder = WebApplication.CreateBuilder(args);
 
+builder.Services.AddDatabase<PaymentDbContext>(builder.Configuration);
 builder.Services.AddMessaging<PaymentDbContext>(builder.Configuration, bus => bus.AddConsumer<CreatePaymentSessionConsumer>());
 
 builder.Services.AddOptions<StripeOptions>()

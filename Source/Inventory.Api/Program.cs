@@ -1,11 +1,13 @@
 using Inventory.Api;
 using Inventory.Api.Features.Stock;
 
+using Shared.Database;
 using Shared.Messaging;
 using Shared.Web;
 
 var builder = WebApplication.CreateBuilder(args);
 
+builder.Services.AddDatabase<InventoryDbContext>(builder.Configuration);
 builder.Services.AddMessaging<InventoryDbContext>(
     builder.Configuration,
     bus =>
