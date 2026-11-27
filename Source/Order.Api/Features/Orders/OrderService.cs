@@ -77,7 +77,7 @@ public sealed class OrderService(OrderDbContext db, IPublishEndpoint publishEndp
 
         // Goes to the outbox and is saved with the order below, so the saga starts if and only if the order exists.
         await publishEndpoint.Publish(
-            new OrderSubmitted(order.Id, order.CustomerEmail, order.Total, order.Lines.Select(l => new StockLine(l.ProductId, l.Quantity)).ToList()),
+            new OrderSubmitted(order.Id, order.Customer.Email, order.Total, order.Lines.Select(l => new StockLine(l.ProductId, l.Quantity)).ToList()),
             cancellationToken
         );
 

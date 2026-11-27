@@ -5,11 +5,15 @@ using Identity.Api;
 using Identity.Api.Features.Auth;
 using Identity.Api.Features.Keys;
 
+using Shared.Configuration;
 using Shared.Database;
 using Shared.Observability;
 using Shared.Web.Email;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// Prod reads its secrets from Key Vault (KeyVault:Uri); local development keeps appsettings.Local.json.
+builder.Configuration.AddKeyVaultSecrets(builder.Environment.ApplicationName);
 
 // Logs also go to Loki when OpenTelemetry:LogsEndpoint is set (compose.yaml), tagged per order purchase.
 builder.AddObservability();

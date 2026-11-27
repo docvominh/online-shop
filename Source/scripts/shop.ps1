@@ -10,6 +10,8 @@
 #   shop status           show which of them are running
 #   shop ui up|down|status  the same for the Angular apps in UI/ (ng serve for Store and Admin)
 #   shop stripe up        forward Stripe's webhook events to Payment.Api (stripe listen; Ctrl+C stops it)
+#   shop keys new|rewrap [local|prod]  create Order.Api's encryption keys, or re-wrap them with the latest version of the
+#                         Key Vault key; stored in Key Vault online-shop-kv-<env> (and local: appsettings.Local.json)
 param([string]$Command, [switch]$Seed)
 
 Set-StrictMode -Version Latest
@@ -118,6 +120,9 @@ function Invoke-Setup {
         Write-Host "$(Split-Path $folder -Leaf): $($done ? $done -join ', ' : 'already set up')"
         $empty = @(Get-EmptySettings $settings)
         if ($empty) { Write-Host "  empty in appsettings.Local.json, fill in if needed: $($empty -join ', ')" -ForegroundColor Yellow }
+        if ((Select-String -Path $project -Pattern 'Shared.Encryption' -Quiet) -and -not $settings.Contains('Encryption')) {
+            Write-Host '  no Encryption keys yet, it won''t start without them: run `shop keys new`' -ForegroundColor Yellow
+        }
     }
 }
 
@@ -127,6 +132,133 @@ function Get-EmptySettings([System.Collections.IDictionary]$Node, [string]$Path 
         $name = $Path ? "${Path}:$key" : $key
         if ($Node[$key] -is [System.Collections.IDictionary]) { Get-EmptySettings $Node[$key] $name }
         elseif ($Node[$key] -is [string] -and $Node[$key] -eq '') { $name }
+    }
+}
+
+# shop keys new|rewrap [local|prod]: Order.Api's encryption keys (docs/EncryptAtRest.md), wrapped by order-pii-kek in
+# Key Vault online-shop-kv-<environment>, as your `az login` or the pipeline's. The wrapped keys are stored as the
+# vault's Order--Encryption--* secrets (what prod reads, through KeyVault:Uri) and, for local, in Order.Api's
+# appsettings.Local.json, which local development reads. The plain keys never reach a file or a command line.
+#   new     makes a data key (v1) and an index key, only when there are none: new keys would make every existing order
+#           unreadable, so it is safe to rerun. Local keys that exist in only one place are copied to the other.
+#   rewrap  after you create a new version of order-pii-kek: unwraps each key with the version in its KeyId and wraps
+#           it with the latest one. The keys themselves don't change, so neither does the database. Local takes the
+#           keys from appsettings.Local.json, replacing the vault's copy.
+function Invoke-Keys([string]$Action, [string]$Environment = 'local') {
+    if ($Action -notin 'new', 'rewrap' -or $Environment -notin 'local', 'prod') { throw 'Usage: shop keys new|rewrap [local|prod]' }
+    $vault = "online-shop-kv-$Environment"
+
+    $localFile = Join-Path $root 'Order.Api/appsettings.Local.json'
+    $settings = $null
+    if ($Environment -eq 'local') {
+        if (-not (Test-Path $localFile)) { throw 'Order.Api/appsettings.Local.json is missing. Run `shop setup` first.' }
+        $settings = Get-Content $localFile -Raw | ConvertFrom-Json -AsHashtable
+    }
+    $inSettings = $settings ? $settings['Encryption'] : $null
+    $inVault = Get-VaultEncryption $vault
+    $encryption = $inSettings ?? $inVault
+
+    if ($Action -eq 'new') {
+        if ($inVault -and ($inSettings -or -not $settings)) {
+            Write-Host "Order.Api already has Encryption keys for $Environment; nothing to do."
+            return
+        }
+        if ($encryption) {
+            Write-Host 'Copied the existing Encryption keys to where they were missing.'
+        }
+        else {
+            $kek = Get-Kek $vault
+            $encryption = [ordered]@{
+                ActiveVersion = 'v1'
+                Keys = [ordered]@{ v1 = New-WrappedKey $kek }
+                IndexKey = New-WrappedKey $kek
+            }
+            Write-Host "New Encryption keys, wrapped with $($kek.Id)."
+        }
+    }
+    else {
+        if (-not $encryption) { throw "Order.Api has no Encryption keys for $Environment. Run ``shop keys new $Environment`` first." }
+        $kek = Get-Kek $vault
+        $entries = @($encryption['Keys'].Values) + $encryption['IndexKey']
+        foreach ($entry in $entries | Where-Object { $_['KeyId'] -ne $kek.Id }) {
+            $plain = Invoke-KeyOperation $entry['KeyId'] 'unwrapkey' $entry['WrappedKey'] $kek.Token
+            $entry['WrappedKey'] = Invoke-KeyOperation $kek.Id 'wrapkey' $plain $kek.Token
+            $entry['KeyId'] = $kek.Id
+        }
+        Write-Host "Encryption keys wrapped with $($kek.Id). Restart Order.Api, then you can disable the older versions of order-pii-kek."
+    }
+
+    Set-VaultEncryption $vault $encryption
+    Write-Host "  secrets Order--Encryption--* in $vault"
+    if ($settings) {
+        $settings['Encryption'] = $encryption
+        $settings | ConvertTo-Json -Depth 32 | Set-Content $localFile
+        Write-Host '  Order.Api/appsettings.Local.json'
+    }
+}
+
+$encryptionSecret = 'Order--Encryption'
+
+# The latest version of the KEK (its id names the version, which unwrapping needs) and a Key Vault token.
+function Get-Kek([string]$Vault) {
+    $id = az keyvault key show --vault-name $Vault -n order-pii-kek --query key.kid -o tsv
+    if ($LASTEXITCODE -ne 0 -or -not $id) { throw "Could not read order-pii-kek in $Vault. Sign in with ``az login`` as someone with Key Vault Crypto User on it." }
+    $token = az account get-access-token --resource https://vault.azure.net --query accessToken -o tsv
+    if ($LASTEXITCODE -ne 0) { throw 'Could not get a Key Vault access token (az login).' }
+    @{ Id = $id; Token = $token }
+}
+
+# wrapkey or unwrapkey with RSA-OAEP-256. Values are base64url both ways, as Encryption:*:WrappedKey stores them, so an
+# unwrapped key can go straight back to wrapkey without being decoded.
+function Invoke-KeyOperation([string]$KeyId, [string]$Operation, [string]$Value, [string]$Token) {
+    (Invoke-RestMethod -Method Post -Uri "$KeyId/${Operation}?api-version=7.4" -Headers @{ Authorization = "Bearer $Token" } `
+        -ContentType 'application/json' -Body (@{ alg = 'RSA-OAEP-256'; value = $Value } | ConvertTo-Json -Compress)).value
+}
+
+# 32 random bytes wrapped by the KEK, as Encryption:Keys:<version> expects.
+function New-WrappedKey($Kek) {
+    $key = [Security.Cryptography.RandomNumberGenerator]::GetBytes(32)
+    try {
+        $value = [Convert]::ToBase64String($key).TrimEnd('=').Replace('+', '-').Replace('/', '_')
+        [ordered]@{ KeyId = $Kek.Id; WrappedKey = Invoke-KeyOperation $Kek.Id 'wrapkey' $value $Kek.Token }
+    }
+    finally {
+        [Array]::Clear($key)
+    }
+}
+
+# The Encryption section from the vault's Order--Encryption--* secrets (-- in place of :), or $null if there are none.
+function Get-VaultEncryption([string]$Vault) {
+    $names = @(az keyvault secret list --vault-name $Vault --query "[?starts_with(name, '$encryptionSecret--')].name" -o tsv)
+    if ($LASTEXITCODE -ne 0) { throw "Could not list the secrets in $Vault. Sign in with ``az login`` as someone with Key Vault Secrets Officer on it." }
+    if (-not $names) { return $null }
+
+    $encryption = [ordered]@{}
+    foreach ($name in $names) {
+        $value = az keyvault secret show --vault-name $Vault -n $name --query value -o tsv
+        if ($LASTEXITCODE -ne 0) { throw "Could not read the secret $name in $Vault." }
+        $path = $name.Substring($encryptionSecret.Length + 2) -split '--'
+        $node = $encryption
+        foreach ($part in $path | Select-Object -SkipLast 1) {
+            if (-not $node.Contains($part)) { $node[$part] = [ordered]@{} }
+            $node = $node[$part]
+        }
+        $node[$path[-1]] = $value
+    }
+    $encryption
+}
+
+# Writes the section as one secret per setting. Wrapped keys are useless without the KEK, so passing them to az is fine.
+function Set-VaultEncryption([string]$Vault, [System.Collections.IDictionary]$Node, [string]$Name = $encryptionSecret) {
+    # GetEnumerator: on a dictionary, .Keys would return the "Keys" setting, not the dictionary's keys.
+    foreach ($setting in $Node.GetEnumerator()) {
+        $secret = "$Name--$($setting.Key)"
+        if ($setting.Value -is [System.Collections.IDictionary]) {
+            Set-VaultEncryption $Vault $setting.Value $secret
+            continue
+        }
+        az keyvault secret set --vault-name $Vault -n $secret --value $setting.Value -o none
+        if ($LASTEXITCODE -ne 0) { throw "Could not write the secret $secret to $Vault. It needs Key Vault Secrets Officer." }
     }
 }
 
@@ -269,6 +401,11 @@ switch ($Command) {
         Invoke-Stripe ($args | Select-Object -First 1)
     }
 
+    'keys' {
+        # e.g. `shop keys new`, `shop keys new prod` or `shop keys rewrap prod`
+        Invoke-Keys @args
+    }
+
     default {
         Write-Host @'
 Usage: shop <command>
@@ -283,6 +420,10 @@ Usage: shop <command>
   ui down          stop them
   ui status        show which of them are running
   stripe up        forward Stripe's webhook events to Payment.Api (stripe listen; Ctrl+C stops it)
+  keys new [local|prod]     create Order.Api's encryption keys (only if there are none), wrapped by Key Vault
+                            online-shop-kv-<env> (default local); stored as its Order--Encryption--* secrets and, for
+                            local, in Order.Api's appsettings.Local.json
+  keys rewrap [local|prod]  after a new version of the Key Vault key order-pii-kek: wrap the same keys with it
 '@
         exit 1
     }

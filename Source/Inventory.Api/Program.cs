@@ -1,12 +1,16 @@
 using Inventory.Api;
 using Inventory.Api.Features.Stock;
 
+using Shared.Configuration;
 using Shared.Database;
 using Shared.Messaging;
 using Shared.Observability;
 using Shared.Web;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// Prod reads its secrets from Key Vault (KeyVault:Uri); local development keeps appsettings.Local.json.
+builder.Configuration.AddKeyVaultSecrets(builder.Environment.ApplicationName);
 
 // Logs also go to Loki when OpenTelemetry:LogsEndpoint is set (compose.yaml), tagged per order purchase.
 builder.AddObservability();

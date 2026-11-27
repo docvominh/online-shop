@@ -81,7 +81,7 @@ public sealed class OrderServiceTests
 
         // Assert
         var order = await db.Orders.SingleAsync(o => o.Id == orderId);
-        order.CustomerEmail.ShouldBe("a@shop.test");
+        order.Customer.Email.ShouldBe("a@shop.test");
         order.Customer.State.ShouldBe("VIC");
         order.Total.ShouldBe(96.5m); // 75 + 7.50 GST + 14 shipping
         order.Lines.Select(l => (l.ProductId, l.Quantity)).ShouldBe([(Cable, 2), (Switch, 2)], ignoreOrder: true);

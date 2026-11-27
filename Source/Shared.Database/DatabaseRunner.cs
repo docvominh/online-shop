@@ -5,6 +5,8 @@ using DbUp.Engine.Output;
 
 using Microsoft.Extensions.Configuration;
 
+using Shared.Configuration;
+
 namespace Shared.Database;
 
 // Runs the embedded SQL scripts of a *.Database project:
@@ -17,13 +19,14 @@ public static class DatabaseRunner
     {
         var environment = Environment.GetEnvironmentVariable("DOTNET_ENVIRONMENT") ?? "Development";
 
-        var connectionString = new ConfigurationBuilder()
-            .SetBasePath(AppContext.BaseDirectory)
+        var configuration = new ConfigurationManager();
+        configuration.SetBasePath(AppContext.BaseDirectory)
             .AddJsonFile("appsettings.json", true)
             .AddJsonFile($"appsettings.{environment}.json", true)
-            .AddEnvironmentVariables()
-            .Build()
-            .GetConnectionString("Database");
+            .AddEnvironmentVariables();
+        // Prod: Order.Database reads Order--ConnectionStrings--Database from Key Vault (KeyVault__Uri).
+        configuration.AddKeyVaultSecrets(scripts.GetName().Name!);
+        var connectionString = configuration.GetConnectionString("Database");
 
         if (string.IsNullOrWhiteSpace(connectionString))
         {

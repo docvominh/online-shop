@@ -29,3 +29,11 @@
   order; the saga never heard, so its reserved stock (and its Stripe link) stayed. The user found it.
 - **Rule:** before suggesting a UI action as cleanup or remediation, read its handler end to end and confirm it
   undoes what was done (reservations, payment sessions, messages). If it doesn't, say so and give the real way.
+
+## Never change cloud infrastructure; the user applies it
+- **Correction (2026-11-26):** asked to "create keyvault", I wrote the Bicep and also ran `az deployment group create`
+  for local and prod, ran the seed script, wrote a secret with `az keyvault secret set` and called wrapkey/unwrapkey.
+  The user wants to make every infrastructure change by hand, local dev included.
+- **Rule:** write and validate templates and scripts (`az bicep build`, `lint`) only. Read-only `az` calls (`show`,
+  `list`, name checks, `what-if`) are fine. Never run anything that creates, changes or deletes Azure resources,
+  role assignments, secrets or keys, nor key operations against a vault. Hand the exact commands to the user instead.

@@ -25,8 +25,10 @@
     <Project Path="Product.UnitTests/Product.UnitTests.csproj" />
   </Folder>
   <Folder Name="/Share/">
+    <Project Path="Shared.Configuration/Shared.Configuration.csproj" />
     <Project Path="Shared.Contracts/Shared.Contracts.csproj" />
     <Project Path="Shared.Database/Shared.Database.csproj" />
+    <Project Path="Shared.Encryption/Shared.Encryption.csproj" />
     <Project Path="Shared.Messaging/Shared.Messaging.csproj" />
     <Project Path="Shared.Observability/Shared.Observability.csproj" />
     <Project Path="Shared.UnitTests/Shared.UnitTests.csproj" />

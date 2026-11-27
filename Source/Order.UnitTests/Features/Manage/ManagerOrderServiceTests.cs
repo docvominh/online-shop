@@ -31,7 +31,7 @@ public sealed class ManagerOrderServiceTests
     public void SetUp()
     {
         time.Setup(t => t.GetUtcNow()).Returns(Now);
-        sut = new ManagerOrderService(db, publishEndpoint.Object, time.Object, NullLogger<ManagerOrderService>.Instance);
+        sut = new ManagerOrderService(db, SearchIndex, publishEndpoint.Object, time.Object, NullLogger<ManagerOrderService>.Instance);
     }
 
     [TestMethod]
@@ -71,6 +71,70 @@ public sealed class ManagerOrderServiceTests
         byName.ShouldHaveSingleItem().OrderId.ShouldBe(ann.Id);
         byPostCode.ShouldHaveSingleItem().OrderId.ShouldBe(ann.Id);
         none.ShouldBeEmpty();
+    }
+
+    [TestMethod]
+    public async Task SearchAsync_ShouldMatchWholeEmailOrPhone_InAnyCaseOrSpacing()
+    {
+        // Arrange
+        var ann = await AddAsync(NewOrder("Ann"), "Paid");
+
+        // Act
+        var byEmail = await sut.SearchAsync(" A@Shop.Test ", CancellationToken.None);
+        var byPhone = await sut.SearchAsync("481815959", CancellationToken.None);
+        var byState = await sut.SearchAsync("vic", CancellationToken.None);
+
+        // Assert
+        byEmail.ShouldHaveSingleItem().OrderId.ShouldBe(ann.Id);
+        byPhone.ShouldHaveSingleItem().OrderId.ShouldBe(ann.Id);
+        byState.ShouldHaveSingleItem().OrderId.ShouldBe(ann.Id);
+    }
+
+    [TestMethod]
+    [DataRow("shop.test")]
+    [DataRow("ann")]
+    [DataRow("481 815")]
+    [DataRow("Main St")]
+    public async Task SearchAsync_ShouldNotMatchPartOfAnEncryptedField(string term)
+    {
+        // Arrange
+        await AddAsync(NewOrder("Ann"), "Paid");
+
+        // Act
+        var orders = await sut.SearchAsync(term, CancellationToken.None);
+
+        // Assert
+        orders.ShouldBeEmpty();
+    }
+
+    [TestMethod]
+    public async Task SearchAsync_ShouldNotMatchAnOrderWithoutSearchHashes_ForATermWithoutDigits()
+    {
+        // Arrange
+        var order = NewOrder("Ann");
+        // SavingChanges runs after OrderDbContext sets the hashes: the row is saved like one from before they existed.
+        db.SavingChanges += (_, _) => db.Entry(order.Customer).Property(OrderDbContext.PhoneHash).CurrentValue = null;
+        await AddAsync(order, "Paid");
+
+        // Act
+        var orders = await sut.SearchAsync("bob@shop.test", CancellationToken.None);
+
+        // Assert
+        orders.ShouldBeEmpty();
+    }
+
+    [TestMethod]
+    public async Task ChangeShippingAddressAsync_ShouldMakeTheNewEmailSearchable()
+    {
+        // Arrange
+        var order = await AddAsync(NewOrder("Ann"), "Paid");
+
+        // Act
+        await sut.ChangeShippingAddressAsync(order.OrderNumber, Address(email: "new@shop.test"), CancellationToken.None);
+
+        // Assert
+        (await sut.SearchAsync("new@shop.test", CancellationToken.None)).ShouldHaveSingleItem().OrderId.ShouldBe(order.Id);
+        (await sut.SearchAsync("a@shop.test", CancellationToken.None)).ShouldBeEmpty();
     }
 
     [TestMethod]
@@ -347,7 +411,7 @@ public sealed class ManagerOrderServiceTests
 
         if (state is not null)
         {
-            db.OrderStates.Add(new OrderState { CorrelationId = order.Id, CurrentState = state, CustomerEmail = order.CustomerEmail });
+            db.OrderStates.Add(new OrderState { CorrelationId = order.Id, CurrentState = state, CustomerEmail = order.Customer.Email });
         }
 
         await db.SaveChangesAsync();

@@ -17,7 +17,6 @@ public class Order
 
         Id = id;
         Customer = customer;
-        CustomerEmail = customer.Email;
         Lines = [.. lines];
         Subtotal = totals.Subtotal;
         GstTax = totals.GstTax;
@@ -28,8 +27,6 @@ public class Order
 
     // Random and unguessable: it is also what lets a guest view their order.
     public Guid Id { get; private init; }
-
-    public string CustomerEmail { get; private init; } = null!;
 
     public ShippingAddress Customer { get; private set; } = null!;
 

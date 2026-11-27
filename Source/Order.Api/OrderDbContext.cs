@@ -5,10 +5,19 @@ using Microsoft.EntityFrameworkCore;
 using Order.Api.Domain;
 using Order.Api.Saga;
 
+using Shared.Encryption;
+
 namespace Order.Api;
 
-public class OrderDbContext(DbContextOptions<OrderDbContext> options) : DbContext(options)
+// Customer details are stored encrypted (IsEncrypted) and found through their blind index hashes, set on save. Never
+// filter on an encrypted column. EF builds the model once per process, so the converters keep the first
+// FieldEncryptor: it is a singleton. See docs/EncryptAtRest.md.
+public class OrderDbContext(DbContextOptions<OrderDbContext> options, FieldEncryptor encryptor, BlindIndex index) : DbContext(options)
 {
+    public const string EmailHash = "EmailHash";
+    public const string PhoneHash = "PhoneHash";
+    public const string NameHash = "NameHash";
+
     public DbSet<Domain.Order> Orders => Set<Domain.Order>();
 
     public DbSet<Product> Products => Set<Product>();
@@ -21,7 +30,6 @@ public class OrderDbContext(DbContextOptions<OrderDbContext> options) : DbContex
     {
         modelBuilder.Entity<Domain.Order>(order =>
             {
-                order.Property(o => o.CustomerEmail).HasMaxLength(320);
                 order.Property(o => o.Subtotal).HasPrecision(18, 2);
                 order.Property(o => o.GstTax).HasPrecision(18, 2);
                 order.Property(o => o.ShippingFee).HasPrecision(18, 2);
@@ -31,11 +39,14 @@ public class OrderDbContext(DbContextOptions<OrderDbContext> options) : DbContex
                 order.Property(o => o.TrackingNumber).HasMaxLength(100);
                 order.OwnsOne(o => o.Customer, customer =>
                     {
-                        customer.Property(c => c.FirstName).HasMaxLength(100);
-                        customer.Property(c => c.LastName).HasMaxLength(100);
-                        customer.Property(c => c.Phone).HasMaxLength(30);
-                        customer.Property(c => c.Email).HasMaxLength(320);
-                        customer.Property(c => c.Address).HasMaxLength(200);
+                        customer.Property(c => c.FirstName).IsEncrypted(encryptor);
+                        customer.Property(c => c.LastName).IsEncrypted(encryptor);
+                        customer.Property(c => c.Phone).IsEncrypted(encryptor);
+                        customer.Property(c => c.Email).IsEncrypted(encryptor);
+                        customer.Property(c => c.Address).IsEncrypted(encryptor);
+                        customer.Property<string>(EmailHash);
+                        customer.Property<string>(PhoneHash);
+                        customer.Property<string>(NameHash);
                         customer.Property(c => c.Location).HasMaxLength(100);
                         customer.Property(c => c.Country).HasMaxLength(2);
                         customer.Property(c => c.State).HasMaxLength(10);
@@ -70,7 +81,7 @@ public class OrderDbContext(DbContextOptions<OrderDbContext> options) : DbContex
             {
                 state.HasKey(s => s.CorrelationId);
                 state.Property(s => s.CurrentState).HasMaxLength(64);
-                state.Property(s => s.CustomerEmail).HasMaxLength(320);
+                state.Property(s => s.CustomerEmail).IsEncrypted(encryptor);
                 state.Property(s => s.Total).HasPrecision(18, 2);
                 state.Property(s => s.PaymentUrl).HasMaxLength(2000);
                 state.Property(s => s.FailureReason).HasMaxLength(500);
@@ -86,5 +97,32 @@ public class OrderDbContext(DbContextOptions<OrderDbContext> options) : DbContex
         );
 
         modelBuilder.AddTransactionalOutboxEntities();
+    }
+
+    // The parameterless overloads call these two.
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        SetSearchHashes();
+
+        return base.SaveChanges(acceptAllChangesOnSuccess);
+    }
+
+    public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        SetSearchHashes();
+
+        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+    }
+
+    // A new order, or a changed shipping address (a new ShippingAddress), gets the hashes admin search matches on.
+    private void SetSearchHashes()
+    {
+        foreach (var entry in ChangeTracker.Entries<ShippingAddress>().Where(e => e.State is EntityState.Added or EntityState.Modified))
+        {
+            var customer = entry.Entity;
+            entry.Property(EmailHash).CurrentValue = index.Email(customer.Email);
+            entry.Property(PhoneHash).CurrentValue = index.Phone(customer.Phone);
+            entry.Property(NameHash).CurrentValue = index.Name(customer.FullName);
+        }
     }
 }

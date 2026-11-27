@@ -20,7 +20,6 @@ public sealed class OrderTests
         var order = new Api.Domain.Order(Guid.NewGuid(), customer, lines);
 
         // Assert
-        order.CustomerEmail.ShouldBe("a@shop.test");
         order.Customer.ShouldBe(customer);
         order.Subtotal.ShouldBe(62.5m);
         order.GstTax.ShouldBe(6.25m);

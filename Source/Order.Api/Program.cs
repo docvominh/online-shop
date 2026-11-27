@@ -7,7 +7,9 @@ using Order.Api.Features.Orders;
 using Order.Api.Features.Products;
 using Order.Api.Saga;
 
+using Shared.Configuration;
 using Shared.Database;
+using Shared.Encryption;
 using Shared.Messaging;
 using Shared.Observability;
 using Shared.Web;
@@ -15,9 +17,14 @@ using Shared.Web.Email;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Prod reads its secrets from Key Vault (KeyVault:Uri); local development keeps appsettings.Local.json.
+builder.Configuration.AddKeyVaultSecrets(builder.Environment.ApplicationName);
+
 // Logs also go to Loki when OpenTelemetry:LogsEndpoint is set (compose.yaml), tagged per order purchase.
 builder.AddObservability();
 
+// Customer details are encrypted with keys unwrapped through Key Vault (Encryption, `scripts/shop keys new`).
+await builder.Services.AddFieldEncryptionAsync(builder.Configuration);
 builder.Services.AddDatabase<OrderDbContext>(builder.Configuration);
 builder.Services.AddMessaging<OrderDbContext>(
     builder.Configuration,

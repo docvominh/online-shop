@@ -1,0 +1,224 @@
+<title>Order PII Encryption</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: technical diagram for the dev team
+   IDEA a sequence plate: four swimlanes shared by three time strips (once, every start, every request)
+   PICTURE the lanes Key Vault / Order.Api / appsettings / PostgreSQL with each call drawn as an arrow
+   COLOUR deep sea ground, white ink, sky for wrapped or encrypted values, signal pink for plain keys
+   TYPE Hanken Grotesk 300 display + Hanken Grotesk text, JetBrains Mono for values
+   LAYOUT title and one-line answer across the top, the plate full width beneath; tables in two columns below; one column on a phone */
+:root{color-scheme:dark;--bg:#0a2540;--deep:#071b31;--ink:#fff;--soft:#b9c8da;--sky:#8fd3ff;--pink:#ff5c8a;--line:rgba(143,211,255,.22);--panel:rgba(255,255,255,.04)}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip;margin:0}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-weight:300;font-size:clamp(34px,5vw,52px);line-height:1.05;letter-spacing:-.02em;margin:0 0 14px}
+h2{font-weight:600;font-size:22px;line-height:1.2;letter-spacing:-.01em;margin:0 0 12px}
+.lede{font-size:18px;max-width:68ch;color:var(--soft);margin:0}
+.lede b{color:var(--ink);font-weight:600}
+code{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.86em;overflow-wrap:anywhere}
+.top{display:grid;gap:24px;align-items:end}
+@media(min-width:900px){.top{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}}
+.legend{display:flex;flex-wrap:wrap;gap:10px 18px;font-size:14px;color:var(--soft)}
+.legend span{display:flex;align-items:center;gap:8px}
+.sw{width:22px;height:3px;border-radius:2px}
+.plate{margin-top:28px;border:1px solid var(--line);border-radius:6px;background:var(--deep)}
+.lanes,.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.lanes{position:sticky;top:env(safe-area-inset-top,0px);z-index:2;background:var(--deep);border-bottom:1px solid var(--line);border-radius:6px 6px 0 0}
+.lane{text-align:center;padding:14px 6px 12px}
+.lane b{display:block;font-size:15px;font-weight:600}
+.lane small{display:block;font-size:13px;color:var(--soft);line-height:1.3}
+.lane.kv b{color:var(--pink)}
+.strip{border-top:1px solid var(--line)}
+.strip:first-of-type{border-top:0}
+.strip>header{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline;padding:16px 18px 4px}
+.strip>header h3{margin:0;font-size:18px;font-weight:600}
+.strip>header p{margin:0;font-size:14px;color:var(--soft)}
+.steps{row-gap:6px;padding:8px 0 20px;background:linear-gradient(var(--line),var(--line)) no-repeat 12.5% 0/1px 100%,linear-gradient(var(--line),var(--line)) no-repeat 37.5% 0/1px 100%,linear-gradient(var(--line),var(--line)) no-repeat 62.5% 0/1px 100%,linear-gradient(var(--line),var(--line)) no-repeat 87.5% 0/1px 100%}
+.arrow{position:relative;padding:2px 0 14px;text-align:center;font-size:14px;line-height:1.35}
+.arrow .t{display:block;padding:0 calc(50% / var(--n) + 10px)}
+.arrow::before{content:"";position:absolute;bottom:6px;left:calc(50% / var(--n));right:calc(50% / var(--n));height:2px;background:var(--c,var(--sky))}
+.arrow::after{content:"";position:absolute;bottom:1px;border:6px solid transparent}
+.arrow.r::after{right:calc(50% / var(--n) - 2px);border-left:9px solid var(--c,var(--sky));border-right:0}
+.arrow.l::after{left:calc(50% / var(--n) - 2px);border-right:9px solid var(--c,var(--sky));border-left:0}
+.arrow.hot{--c:var(--pink)}
+.arrow.hot .t{color:#ffd0dc}
+.note{position:relative;z-index:1;margin:4px 8px;padding:8px 10px;font-size:14px;line-height:1.35;background:#0d2f52;border:1px solid var(--line);border-radius:4px;text-align:center}
+.note.hot{border-color:var(--pink)}
+.cols{display:grid;gap:clamp(24px,4vw,48px)}
+@media(min-width:900px){.cols{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:10px 10px 10px 0;border-bottom:1px solid var(--line)}
+th{font-weight:600;color:var(--soft);font-size:14px}
+td:first-child{white-space:nowrap}
+.row{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:13px;line-height:1.6;background:var(--deep);border:1px solid var(--line);border-radius:6px;padding:14px 16px;overflow-x:auto;white-space:pre;margin:0}
+.row .c{color:var(--soft)}.row .e{color:var(--sky)}.row .p{color:var(--pink)}
+ul{margin:0;padding-left:20px}
+li{margin-bottom:10px}
+li b{font-weight:600}
+.lower{background:var(--deep)}
+.prod{border-top:1px solid var(--line)}
+.prod>.wrap>p{color:var(--soft);max-width:68ch;margin:0 0 24px}
+.setup{list-style:none;margin:0;padding:0;display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));counter-reset:s}
+.setup li{counter-increment:s;margin:0;padding:18px;border:1px solid var(--line);border-radius:6px;background:var(--panel)}
+.setup li::before{content:counter(s);display:grid;place-items:center;width:32px;height:32px;border-radius:50%;border:2px solid var(--sky);color:var(--sky);font-weight:600;margin-bottom:12px}
+.setup li.hot::before{border-color:var(--pink);color:var(--pink)}
+.setup b{display:block;font-size:17px;margin-bottom:6px}
+.setup p{margin:0;font-size:15px;color:var(--soft)}
+.setup p code{color:var(--ink)}
+.roles{margin-top:32px}
+.foot{font-size:14px;color:var(--soft);margin-top:28px}
+@media(max-width:640px){
+.lane{padding:10px 2px}.lane b{font-size:13px}.lane small{display:none}
+.arrow,.note{font-size:13px}.note{margin:4px 3px;padding:6px}
+.arrow .t{padding:0 4px}
+.strip>header{padding:14px 10px 4px}
+table{font-size:13px}th,td{padding:8px 6px 8px 0}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:2px 0;white-space:normal}.stack td::before{content:attr(data-l);color:var(--soft);flex:none}}
+</style>
+
+<section class="band">
+  <div class="wrap">
+    <div class="top">
+      <div>
+        <h1>How Order.Api encrypts customer data with Key Vault</h1>
+        <p class="lede">Key Vault doesn't create the data key. <b>Your machine creates it, and Key Vault wraps it</b> with <code>order-pii-kek</code>, a key that never leaves the vault. The wrapped keys are stored as Key Vault secrets, which prod loads at startup; local development reads them from appsettings. The app unwraps them once, and after that EF Core encrypts and decrypts every field in memory.</p>
+      </div>
+      <div class="legend">
+        <span><i class="sw" style="background:var(--pink)"></i>Plain key in transit or in memory</span>
+        <span><i class="sw" style="background:var(--sky)"></i>Wrapped key or encrypted value</span>
+      </div>
+    </div>
+
+    <div class="plate" id="plate">
+      <div class="lanes">
+        <div class="lane kv"><b>Key Vault</b><small>order-pii-kek and secrets</small></div>
+        <div class="lane"><b>Order.Api</b><small>or <code>shop keys</code></small></div>
+        <div class="lane"><b>appsettings</b><small>local only</small></div>
+        <div class="lane"><b>PostgreSQL</b><small>order_db</small></div>
+      </div>
+      <div id="strips"></div>
+    </div>
+  </div>
+</section>
+
+<section class="band prod">
+  <div class="wrap">
+    <h2>Prod setup, in order</h2>
+    <p>The pipeline never handles secret values: it creates the keys and deploys. Each pod loads its own secrets from <code>online-shop-kv-prod</code> and unwraps the keys as the app identity.</p>
+    <ol class="setup">
+      <li><b>Connect the cluster</b><p>Give the self-hosted cluster a public OIDC issuer and add a federated credential for the <code>online-shop</code> service account on <code>online-shop-app-prod</code>. Pods then sign in with workload identity and no stored secret. See <code>infrastructure/README.md</code>.</p></li>
+      <li class="hot"><b>Fill in the secrets</b><p>Set every secret that <code>seed-keyvault.ps1</code> created: the connection strings, Stripe keys and <code>Jwt--SigningKey</code>. An empty value or <code>CHANGE_ME</code> replaces the setting. It doesn't fall back to appsettings.</p></li>
+      <li><b>Create the keys</b><p>The pipeline runs <code>pwsh scripts/shop.ps1 keys new prod</code>, which writes <code>Order--Encryption--*</code>. It creates the keys once and does nothing on later runs, so it can run on every deploy.</p></li>
+      <li><b>Migrate and deploy</b><p>Set <code>KeyVault__Uri=https://online-shop-kv-prod.vault.azure.net/</code> on every Deployment and on the migration job. Run the <code>*.Database</code> migrations first, then the APIs.</p></li>
+    </ol>
+    <div class="roles scroll">
+      <table class="stack">
+        <thead><tr><th>Who</th><th>On order-pii-kek</th><th>On the vault's secrets</th><th>Why</th></tr></thead>
+        <tbody>
+          <tr><td data-l="Who">App identity<br><code>online-shop-app-prod</code></td><td data-l="Key">Crypto Service Encryption User</td><td data-l="Secrets">Secrets User</td><td data-l="Why">Loads the secrets and unwraps the keys at startup</td></tr>
+          <tr><td data-l="Who">Pipeline identity</td><td data-l="Key">Crypto User</td><td data-l="Secrets">Secrets Officer</td><td data-l="Why"><code>shop keys new prod</code>: wraps the new keys and writes them</td></tr>
+          <tr><td data-l="Who">You</td><td data-l="Key">Crypto Officer</td><td data-l="Secrets">Secrets Officer</td><td data-l="Why">Fills in the secrets, creates new Key Vault key versions, runs <code>shop keys rewrap prod</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="band lower">
+  <div class="wrap cols">
+    <div>
+      <h2>Three keys, and only one stays in Key Vault</h2>
+      <div class="scroll">
+        <table class="stack">
+          <thead><tr><th>Key</th><th>Where it lives</th><th>What it does</th></tr></thead>
+          <tbody>
+            <tr><td data-l="Key"><code>order-pii-kek</code><br>RSA 3072</td><td data-l="Where">Only inside Key Vault</td><td data-l="Does">Wraps and unwraps the two keys below. It never touches customer data.</td></tr>
+            <tr><td data-l="Key">Data key <code>v1</code><br>AES-256</td><td data-l="Where">Wrapped in appsettings, plain only in the app's memory</td><td data-l="Does">Encrypts and decrypts the customer fields</td></tr>
+            <tr><td data-l="Key">Index key<br>HMAC-SHA256</td><td data-l="Where">Wrapped in appsettings, plain only in the app's memory</td><td data-l="Does">Makes the search hashes</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <h2 style="margin-top:32px">What PostgreSQL stores</h2>
+<pre class="row"><span class="c">-- Orders, one row</span>
+Customer_FirstName  <span class="e">enc:v1:Qk3n…Zq0=</span>
+Customer_Email      <span class="e">enc:v1:9fTa…w1E=</span>   <span class="c">← new random nonce each save</span>
+Customer_EmailHash  <span class="e">k3J8…pX0=</span>          <span class="c">← same email, same hash</span>
+Customer_Location   Richmond             <span class="c">← kept plain for search</span>
+Customer_PostCode   3121</pre>
+    </div>
+    <div>
+      <h2>Why it's built this way</h2>
+      <ul>
+        <li><b>Speed.</b> Key Vault is called twice at startup, never once per row.</li>
+        <li><b>A stolen database can't be read.</b> Neither can a stolen database together with appsettings, because unwrapping needs an identity Key Vault trusts: your <code>az login</code> locally, workload identity in Kubernetes.</li>
+        <li><b>Tampering is detected.</b> AES-GCM checks a tag, and the purpose (for example <code>ShippingAddress.Email</code>) is bound in. A value copied into another column won't decrypt.</li>
+        <li><b>Search uses hashes.</b> The same email encrypts differently every time, so admin search hashes the typed term and compares it with <code>Customer_EmailHash</code>, <code>PhoneHash</code> or <code>NameHash</code>. That means exact matches only.</li>
+        <li><b>Rotate the Key Vault key:</b> <code>shop keys rewrap</code> re-wraps the same data key (strip ④). No data is rewritten.</li>
+        <li><b>Rotate the data key:</b> add <code>v2</code> and make it active. Old rows still decrypt, because each value names its key version (<code>enc:v1:</code>).</li>
+      </ul>
+      <h2 style="margin-top:32px">Local and prod</h2>
+      <div class="scroll">
+        <table class="stack">
+          <thead><tr><th></th><th>Local</th><th>Prod</th></tr></thead>
+          <tbody>
+            <tr><td data-l="">Keys made by</td><td data-l="Local"><code>shop keys new</code></td><td data-l="Prod"><code>shop keys new prod</code> in the pipeline, safe to rerun</td></tr>
+            <tr><td data-l="">Wrapped keys read from</td><td data-l="Local"><code>appsettings.Local.json</code></td><td data-l="Prod">Key Vault secrets, through <code>KeyVault__Uri</code></td></tr>
+            <tr><td data-l="">Other secrets</td><td data-l="Local"><code>appsettings.Local.json</code></td><td data-l="Prod">Key Vault: <code>Shared--*</code>, then the service's own prefix, which wins</td></tr>
+            <tr><td data-l="">Signs in as</td><td data-l="Local">Your <code>az login</code></td><td data-l="Prod">Workload identity in Kubernetes</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="foot">The values shown are examples. Source: <code>Shared.Encryption</code>, <code>Shared.Configuration</code>, <code>Order.Api/OrderDbContext.cs</code>, <code>scripts/shop.ps1</code>, <code>docs/EncryptAtRest.md</code>.</p>
+    </div>
+  </div>
+</section>
+
+<script>
+{
+  const L = {kv:1, app:2, cfg:3, db:4};
+  const strips = [
+    {h:"① Once, by you or the prod pipeline", p:"scripts/shop keys new [local|prod]", steps:[
+      {note:"app", hot:1, t:"Create two random 32-byte keys: data key v1 (AES) and index key (HMAC)"},
+      {from:"app", to:"kv", hot:1, t:"POST /wrapkey with the plain key"},
+      {note:"kv", t:"Encrypt it with the Key Vault key (RSA-OAEP-256)"},
+      {from:"kv", to:"app", t:"Wrapped key"},
+      {from:"app", to:"kv", t:"Save secrets Order--Encryption--* (KeyId, WrappedKey)"},
+      {from:"app", to:"cfg", t:"Local only: also save to appsettings.Local.json. The plain keys are wiped."}
+    ]},
+    {h:"② Every app start", p:"AddKeyVaultSecrets, then AddFieldEncryptionAsync", steps:[
+      {from:"kv", to:"app", t:"Prod (KeyVault:Uri set): load the Shared--* and Order--* secrets, wrapped keys included"},
+      {from:"cfg", to:"app", t:"Local: read the wrapped keys"},
+      {from:"app", to:"kv", t:"UnwrapKeyAsync × 2 with DefaultAzureCredential"},
+      {from:"kv", to:"app", hot:1, t:"Plain keys"},
+      {note:"app", hot:1, t:"DataKeyRing keeps them in memory. If Key Vault refuses, the app stops."}
+    ]},
+    {h:"③ Every request", p:"no Key Vault calls", steps:[
+      {note:"app", t:"EF converter: AES-256-GCM, new nonce, purpose ShippingAddress.Email"},
+      {from:"app", to:"db", t:"Save Customer_Email = enc:v1:…"},
+      {from:"app", to:"db", t:"Save Customer_EmailHash = HMAC(index key, email)"},
+      {from:"db", to:"app", t:"Read enc:v1:…, then decrypt with key v1"},
+      {from:"app", to:"db", t:"Search: WHERE EmailHash = HMAC(typed term)"}
+    ]},
+    {h:"④ After a new version of the Key Vault key", p:"scripts/shop keys rewrap [local|prod]", steps:[
+      {note:"kv", t:"You create a new version of order-pii-kek in the portal"},
+      {from:"app", to:"kv", t:"POST {old KeyId}/unwrapkey"},
+      {from:"kv", to:"app", hot:1, t:"The same plain key, in memory only"},
+      {from:"app", to:"kv", t:"POST {new version}/wrapkey, then save the new KeyId and WrappedKey secrets"},
+      {from:"app", to:"cfg", t:"Local only: update appsettings.Local.json"},
+      {note:"db", t:"Nothing changes: the data key is the same"}
+    ]}
+  ];
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const step = s => {
+    if (s.note) return `<div class="note${s.hot?" hot":""}" style="grid-column:${L[s.note]}">${esc(s.t)}</div>`;
+    const a = L[s.from], b = L[s.to], lo = Math.min(a,b), hi = Math.max(a,b);
+    return `<div class="arrow ${b>a?"r":"l"}${s.hot?" hot":""}" style="grid-column:${lo}/${hi+1};--n:${hi-lo+1}"><span class="t">${esc(s.t)}</span></div>`;
+  };
+  document.getElementById("strips").innerHTML = strips.map(s =>
+    `<section class="strip"><header><h3>${esc(s.h)}</h3><p><code>${esc(s.p)}</code></p></header><div class="steps">${s.steps.map(step).join("")}</div></section>`
+  ).join("");
+}
+</script>

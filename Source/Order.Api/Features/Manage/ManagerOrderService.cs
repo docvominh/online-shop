@@ -6,6 +6,7 @@ using Order.Api.Features.Orders;
 using Order.Api.Saga;
 
 using Shared.Contracts;
+using Shared.Encryption;
 using Shared.Observability;
 
 namespace Order.Api.Features.Manage;
@@ -16,7 +17,9 @@ public interface IManagerOrderService
 {
     public const int MaxResults = 100;
 
-    // Newest first, at most MaxResults. Matches the order number, customer name, email, phone or address.
+    // Newest first, at most MaxResults. Matches the order number, the customer's full name, email or phone exactly (any case
+    // or spacing; they are encrypted, so only their blind index hashes can be compared), or part of the suburb, state or
+    // post code.
     public Task<List<ManagedOrderSummary>> SearchAsync(string? search, CancellationToken cancellationToken);
 
     public Task<ManagedOrder?> GetAsync(int orderNumber, CancellationToken cancellationToken);
@@ -44,6 +47,7 @@ public interface IManagerOrderService
 
 public sealed class ManagerOrderService(
     OrderDbContext db,
+    BlindIndex index,
     IPublishEndpoint publishEndpoint,
     TimeProvider time,
     ILogger<ManagerOrderService> logger
@@ -60,14 +64,19 @@ public sealed class ManagerOrderService(
         if (!string.IsNullOrEmpty(term))
         {
             var number = int.TryParse(term, out var parsed) ? parsed : -1;
+            var email = index.Email(term);
+            var name = index.Name(term);
+            // A term without digits would hash like an empty phone number. "" matches no hash; null would become
+            // IS NULL and match every row without one.
+            var phone = term.Any(char.IsAsciiDigit) ? index.Phone(term) : "";
 
             query = query.Where(o =>
                 o.OrderNumber == number
-                || (o.Customer.FirstName + " " + o.Customer.LastName).ToLower().Contains(term)
-                || o.Customer.Email.ToLower().Contains(term)
-                || o.Customer.Phone.Contains(term)
-                || o.Customer.Address.ToLower().Contains(term)
+                || EF.Property<string>(o.Customer, OrderDbContext.EmailHash) == email
+                || EF.Property<string>(o.Customer, OrderDbContext.NameHash) == name
+                || EF.Property<string>(o.Customer, OrderDbContext.PhoneHash) == phone
                 || o.Customer.Location.ToLower().Contains(term)
+                || o.Customer.State.ToLower().Contains(term)
                 || o.Customer.PostCode.ToLower().Contains(term)
             );
         }
