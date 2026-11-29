@@ -7,7 +7,7 @@
 #   shop up               build, then start every *.Api in the background (logs in .shop/logs), with launch profile
 #                         "Local" when the project has an appsettings.Local.json, otherwise "http"
 #   shop down             stop the services started by `shop up`
-#   shop status           show which of them are running
+#   shop status           show which of them are running, and their /health/ready
 #   shop ui up|down|status  the same for the Angular apps in UI/ (ng serve for Store and Admin)
 #   shop stripe up        forward Stripe's webhook events to Payment.Api (stripe listen; Ctrl+C stops it)
 #   shop keys new|rewrap [local|prod]  create Order.Api's encryption keys, or re-wrap them with the latest version of the
@@ -56,16 +56,43 @@ function Start-Background([string]$Exe, [string[]]$Arguments, [string]$Log, [str
     [int](& /bin/sh -c 'log="$1"; cd "$2" || exit 1; shift 2; nohup "$@" > "$log" 2>&1 < /dev/null & echo $!' sh $Log $WorkingDirectory $Exe @Arguments)
 }
 
-# The first capture of $Pattern in the log once the process prints it, or $null if it exits or times out.
+# The first capture of $Pattern in the service's log (by default the URL it listens on), or $null.
+function Find-InLog($Service, [string]$Pattern = 'Now listening on: (\S+)') {
+    $match = Select-String -Path $Service.Log -Pattern $Pattern -ErrorAction SilentlyContinue | Select-Object -First 1
+    $match ? $match.Matches[0].Groups[1].Value : $null
+}
+
+# Find-InLog once the process prints it, or $null if it exits or times out.
 function Wait-Listening($Service, [string]$Pattern = 'Now listening on: (\S+)', [int]$Seconds = 60) {
     $deadline = (Get-Date).AddSeconds($Seconds)
     while ((Get-Date) -lt $deadline) {
-        $match = Select-String -Path $Service.Log -Pattern $Pattern -ErrorAction SilentlyContinue | Select-Object -First 1
-        if ($match) { return $match.Matches[0].Groups[1].Value }
+        if ($found = Find-InLog $Service $Pattern) { return $found }
         if (-not (Get-Process -Id $Service.Pid -ErrorAction SilentlyContinue)) { return $null }
         Start-Sleep -Milliseconds 500
     }
     $null
+}
+
+# A service's /health/ready (every check: database, message bus, ...) in one word: 'ready', 'degraded: <checks>',
+# 'unhealthy: <checks>' (the checks that aren't Healthy), or 'unreachable'.
+function Get-Health([string]$Url, [int]$TimeoutSec = 2) {
+    try {
+        $report = (Invoke-WebRequest "$Url/health/ready" -TimeoutSec $TimeoutSec -SkipHttpErrorCheck).Content | ConvertFrom-Json
+        if ($report.status -eq 'Healthy') { return 'ready' }
+        "$($report.status.ToLower()): $(@($report.checks | Where-Object status -ne 'Healthy' | ForEach-Object name) -join ', ')"
+    }
+    catch { 'unreachable' }
+}
+
+# Get-Health once the service is ready, or its last answer after $Seconds (the bus takes a moment to connect).
+function Wait-Ready([string]$Url, [int]$Seconds = 60) {
+    $deadline = (Get-Date).AddSeconds($Seconds)
+    do {
+        $health = Get-Health $Url
+        if ($health -eq 'ready') { return $health }
+        Start-Sleep -Milliseconds 500
+    } while ((Get-Date) -lt $deadline)
+    $health
 }
 
 # Kills each running process with its children (ng serve's esbuild workers, dotnet run's app), so nothing keeps a port
@@ -83,9 +110,11 @@ function Stop-Services([string]$File, [string]$ProcessName) {
 function Show-Services([string]$File, [string]$ProcessName, [string]$StartCommand) {
     $services = @(Get-Services $File $ProcessName)
     if ($services.Count -eq 0) { Write-Host "Nothing started by ``$StartCommand``."; return }
-    # Only `shop up` records a launch profile; the UI apps have none.
-    $columns = @('Name', 'Pid') + @($services[0].PSObject.Properties['Profile'] ? 'Profile' : @()) + @(
-        @{ n = 'State'; e = { $_.Running ? 'running' : 'stopped' } },
+    # Only `shop up` records a launch profile, and only the APIs have /health/ready; the UI apps have neither.
+    $api = $null -ne $services[0].PSObject.Properties['Profile']
+    $columns = @('Name', 'Pid') + @($api ? 'Profile' : @()) + @(
+        @{ n = 'State'; e = { $_.Running ? 'running' : 'stopped' } }) + @(
+        $api ? @{ n = 'Health'; e = { $_.Running ? (Get-Health (Find-InLog $_)) : '' } } : @()) + @(
         @{ n = 'Log'; e = { [IO.Path]::GetRelativePath($root, $_.Log) } })
     $services | Select-Object $columns | Format-Table -AutoSize
 }
@@ -371,15 +400,17 @@ switch ($Command) {
         }
         $services | ConvertTo-Json -AsArray | Set-Content $servicesFile
 
+        # Started means listening and ready: /health/ready reaches the database and the message bus.
         $failed = $false
         $services | ForEach-Object {
             $url = Wait-Listening $_
-            $failed = $failed -or -not $url
-            [pscustomobject]@{ Service = $_.Name; Profile = $_.Profile; Url = $url ?? 'failed, see log'; Log = [IO.Path]::GetRelativePath($root, $_.Log) }
+            $health = $url ? (Wait-Ready $url) : ''
+            $failed = $failed -or $health -ne 'ready'
+            [pscustomobject]@{ Service = $_.Name; Profile = $_.Profile; Url = $url ?? 'failed, see log'; Health = $health; Log = [IO.Path]::GetRelativePath($root, $_.Log) }
         } | Format-Table -AutoSize
 
         if ($failed) {
-            Write-Warning 'Some services did not start. Is the database up? docker compose up -d --wait postgres rabbitmq'
+            Write-Warning 'Some services did not start or are not ready. Is the database up? docker compose up -d --wait postgres rabbitmq'
             exit 1
         }
     }
@@ -415,7 +446,7 @@ Usage: shop <command>
   up               build, then start every *.Api in the background (logs in .shop/logs), launch profile
                    "Local" if the project has an appsettings.Local.json, otherwise "http"
   down             stop the services started by `shop up`
-  status           show which of them are running
+  status           show which of them are running, and their /health/ready
   ui up            start the Angular apps in UI/ (Store, Admin) in the background (logs in .shop/logs)
   ui down          stop them
   ui status        show which of them are running

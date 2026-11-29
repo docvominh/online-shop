@@ -112,7 +112,7 @@ table{font-size:13px}th,td{padding:8px 6px 8px 0}.stack thead{display:none}.stac
       <li><b>Connect the cluster</b><p>Give the self-hosted cluster a public OIDC issuer and add a federated credential for the <code>online-shop</code> service account on <code>online-shop-app-prod</code>. Pods then sign in with workload identity and no stored secret. See <code>infrastructure/README.md</code>.</p></li>
       <li class="hot"><b>Fill in the secrets</b><p>Set every secret that <code>seed-keyvault.ps1</code> created: the connection strings, Stripe keys and <code>Jwt--SigningKey</code>. An empty value or <code>CHANGE_ME</code> replaces the setting. It doesn't fall back to appsettings.</p></li>
       <li><b>Create the keys</b><p>The pipeline runs <code>pwsh scripts/shop.ps1 keys new prod</code>, which writes <code>Order--Encryption--*</code>. It creates the keys once and does nothing on later runs, so it can run on every deploy.</p></li>
-      <li><b>Migrate and deploy</b><p>Set <code>KeyVault__Uri=https://online-shop-kv-prod.vault.azure.net/</code> on every Deployment and on the migration job. Run the <code>*.Database</code> migrations first, then the APIs.</p></li>
+      <li><b>Migrate and deploy</b><p>Set <code>KeyVault__Uri=https://online-shop-kv-prod.vault.azure.net/</code> on every Deployment and on the migration job. Run the <code>*.Database</code> migrations first, then the APIs, with the health probes below.</p></li>
     </ol>
     <div class="roles scroll">
       <table class="stack">
@@ -124,6 +124,32 @@ table{font-size:13px}th,td{padding:8px 6px 8px 0}.stack thead{display:none}.stac
         </tbody>
       </table>
     </div>
+
+    <h2 style="margin-top:40px">Health checks</h2>
+    <p>Every API answers <code>/health/live</code>, which runs no checks, and <code>/health/ready</code>, which runs all of them. Both are anonymous and return each check's name, status and duration, never an error message. If Order.Api can't unwrap its keys it never starts, so the startup probe covers Key Vault.</p>
+    <div class="cols">
+      <div class="scroll">
+        <table class="stack">
+          <thead><tr><th>Check</th><th>Services</th><th>When it's down</th></tr></thead>
+          <tbody>
+            <tr><td data-l="Check"><code>database</code></td><td data-l="Services">All five</td><td data-l="Down">Unhealthy, 503: the pod leaves the Service</td></tr>
+            <tr><td data-l="Check"><code>messaging</code></td><td data-l="Services">All except Identity</td><td data-l="Down">Degraded, still 200: the outbox sends the messages once RabbitMQ is back</td></tr>
+            <tr><td data-l="Check"><code>blob-storage</code></td><td data-l="Services">Product</td><td data-l="Down">Unhealthy, 503</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="scroll">
+        <table class="stack">
+          <thead><tr><th>Probe</th><th>Path</th><th>On failure</th></tr></thead>
+          <tbody>
+            <tr><td data-l="Probe">Startup</td><td data-l="Path"><code>/health/ready</code>, every 5 s, 30 tries</td><td data-l="Failure">Up to 150 s for Key Vault, the database and the broker on first start</td></tr>
+            <tr><td data-l="Probe">Readiness</td><td data-l="Path"><code>/health/ready</code>, every 10 s</td><td data-l="Failure">Taken out of the Service, not restarted</td></tr>
+            <tr><td data-l="Probe">Liveness</td><td data-l="Path"><code>/health/live</code>, every 10 s</td><td data-l="Failure">Restarted, but only when the process stops answering</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <p style="margin-top:16px">Locally, <code>shop up</code> waits until every API is ready and <code>shop status</code> shows each one's health. The Admin app's Health tab shows all five through <code>/api/health/&lt;service&gt;</code>. The API gateway needs the same five routes.</p>
   </div>
 </section>
 

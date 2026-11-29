@@ -39,6 +39,7 @@ builder.Services.AddScoped<ITagAdminService, TagAdminService>();
 // Product images in Blob storage (ConnectionStrings:BlobStorage; azurite locally), served from Storage:PublicUrl.
 builder.Services.AddSingleton(_ => new BlobServiceClient(builder.Configuration.GetConnectionString("BlobStorage")));
 builder.Services.AddSingleton<IFileStorage, BlobFileStorage>();
+builder.Services.AddHealthChecks().AddCheck<BlobStorageHealthCheck>(BlobStorageHealthCheck.Name);
 builder.Services.Configure<StorageOptions>(builder.Configuration.GetSection(StorageOptions.Section));
 builder.Services.AddScoped<IFileService, FileService>();
 
@@ -61,5 +62,6 @@ app.UseCors();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
+app.MapHealthEndpoints();
 
 app.Run();

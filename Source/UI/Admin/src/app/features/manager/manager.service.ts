@@ -1,8 +1,9 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { ShippingAddress } from '@shop/shared';
 import {
+    HealthReport,
     ManagedFile,
     ManagedOrder,
     ManagedOrderSummary,
@@ -15,7 +16,7 @@ import {
 } from './manager.models';
 
 // Admin-only endpoints under /api/manager: orders and revenue (Order.Api), products and tags (Product.Api), stock
-// (Inventory.Api).
+// (Inventory.Api). Plus each service's health (/api/health/<service>).
 @Injectable({ providedIn: 'root' })
 export class ManagerService {
     private readonly http = inject(HttpClient);
@@ -101,5 +102,15 @@ export class ManagerService {
     // Paid orders' totals per month, January first.
     revenue(year: number): Promise<number[]> {
         return firstValueFrom(this.http.get<number[]>('/api/manager/revenue', { params: { year } }));
+    }
+
+    // A service's /health/ready, through /api/health/<service> (the dev proxy; the API gateway once deployed). Unhealthy
+    // comes back as 503 with the same report; null when the service doesn't answer at all.
+    async health(service: string): Promise<HealthReport | null> {
+        try {
+            return await firstValueFrom(this.http.get<HealthReport>(`/api/health/${service}`));
+        } catch (error) {
+            return error instanceof HttpErrorResponse && error.status === 503 && error.error?.status ? (error.error as HealthReport) : null;
+        }
     }
 }

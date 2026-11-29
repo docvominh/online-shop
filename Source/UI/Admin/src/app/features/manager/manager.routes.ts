@@ -7,6 +7,7 @@ import { InventoryListComponent } from './inventory/inventory-list.component';
 import { OrderListComponent } from './orders/order-list/order-list.component';
 import { OrderEditComponent } from './orders/order-edit/order-edit.component';
 import { RevenueComponent } from './revenue/revenue.component';
+import { HealthComponent } from './health/health.component';
 
 // Lazy loaded from app.routes.ts, so the editor and Chart.js stay out of the sign-in page's bundle.
 // Posts come back with their feature.
@@ -24,6 +25,7 @@ export default [
             { path: 'products/:id', component: ProductComposeComponent },
             { path: 'tags', component: TagListComponent },
             { path: 'inventory', component: InventoryListComponent },
+            { path: 'health', component: HealthComponent },
         ],
     },
 ] satisfies Routes;

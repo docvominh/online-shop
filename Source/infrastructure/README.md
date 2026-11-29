@@ -47,7 +47,26 @@ secrets from `online-shop-kv-prod` and unwraps the keys as the app identity.
              value: https://online-shop-kv-prod.vault.azure.net/
    ```
 
-   Product.Api also gets `Storage__PublicUrl` (below).
+   Product.Api also gets `Storage__PublicUrl` (below). Each API container also gets health probes (port 8080 is the
+   .NET container default; use the container's port):
+
+   ```yaml
+   startupProbe:            # up to 150 s for the first start (Key Vault, database, broker)
+     httpGet: { path: /health/ready, port: 8080 }
+     periodSeconds: 5
+     failureThreshold: 30
+   readinessProbe:          # out of the Service while the database is down; Degraded (broker down) stays in
+     httpGet: { path: /health/ready, port: 8080 }
+     periodSeconds: 10
+     timeoutSeconds: 5
+   livenessProbe:           # restarted only when the process stops answering, never for a dependency
+     httpGet: { path: /health/live, port: 8080 }
+     periodSeconds: 10
+     timeoutSeconds: 5
+   ```
+
+   The Admin app's Health tab calls `/api/health/<identity|product|inventory|order|payment>`; route each to that
+   service's `/health/ready` in the API gateway, like the dev proxy (`UI/Admin/proxy.conf.mjs`).
 
 Who needs which role:
 

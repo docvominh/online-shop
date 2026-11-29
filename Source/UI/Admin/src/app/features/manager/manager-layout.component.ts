@@ -15,6 +15,7 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
                         <li routerLinkActive="is-active"><a routerLink="/products">Product</a></li>
                         <li routerLinkActive="is-active"><a routerLink="/tags">Tag</a></li>
                         <li routerLinkActive="is-active"><a routerLink="/inventory">Inventory</a></li>
+                        <li routerLinkActive="is-active"><a routerLink="/health">Health</a></li>
                     </ul>
                 </div>
                 <router-outlet />

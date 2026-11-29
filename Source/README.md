@@ -29,7 +29,7 @@ scripts/shop setup           # once per clone: a git-ignored appsettings.Local.j
 scripts/shop build           # dotnet build OnlineShop.slnx
 scripts/shop migrate -Seed   # every *.Database project; -Seed adds admin@shop.test / Admin123!, customer@shop.test / Customer123!, sample products and stock
 scripts/shop up              # builds, then starts every *.Api in the background (launch profile "Local" or "http", see below); logs in .shop/logs/
-scripts/shop status
+scripts/shop status          # each service's state and /health/ready (ready, degraded: messaging, unhealthy: database, ...)
 scripts/shop down            # stops what `shop up` started
 scripts/shop ui up           # ng serve for every app in UI/ (Store https://localhost:4200, Admin https://localhost:4201)
 scripts/shop ui down         # stops them with their child processes; `shop ui status` lists them
@@ -174,6 +174,21 @@ the Admin order page. Every log line about the order, in every service, carries 
 Open the dashboard **Online shop → Order purchase** and paste the order id, or query Explore directly:
 `{service_name=~".+"} | CorrelationId="<orderId>"`. Messages about an order also carry it in MassTransit's
 `CorrelationId` header (`Shared.Messaging/OrderCorrelationFilters.cs`).
+
+## Health checks
+
+Every API answers `GET /health/live` (no checks: the process is up) and `GET /health/ready` (every registered check),
+both anonymous, with `{status, durationMs, checks: [{name, status, durationMs}]}` and never an error message:
+
+| Check | Services | Down means |
+|---|---|---|
+| `database` (`AddDatabase`) | all | Unhealthy, 503: it can't serve requests |
+| `messaging` (MassTransit) | all but Identity | Degraded, still 200: the outbox keeps the messages until the broker is back |
+| `blob-storage` | Product | Unhealthy, 503 |
+
+`shop up` waits until every API is ready, and `shop status` shows it. The Admin app's **Health** tab shows all five
+through `/api/health/<service>` (`UI/Admin/proxy.conf.mjs`), refreshing every 30 seconds. Kubernetes probes:
+[infrastructure/README.md](infrastructure/README.md#prod-setup-in-order).
 
 ## Database changes
 

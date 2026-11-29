@@ -52,5 +52,6 @@ if (app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 app.MapControllers();
+app.MapHealthEndpoints();
 
 app.Run();

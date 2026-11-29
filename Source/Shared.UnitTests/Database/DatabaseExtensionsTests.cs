@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Microsoft.Extensions.Options;
 
 using Shared.Database;
 
@@ -38,6 +40,23 @@ public sealed class DatabaseExtensionsTests
 
         // Assert
         resolve.ShouldThrow<InvalidOperationException>().Message.ShouldContain("ConnectionStrings:Database");
+    }
+
+    [TestMethod]
+    public void AddDatabase_ShouldRegisterTheDatabaseHealthCheck()
+    {
+        // Arrange
+        var configuration = Configuration(("ConnectionStrings:Database", Database));
+
+        // Act
+        var options = new ServiceCollection()
+            .AddDatabase<TestDbContext>(configuration)
+            .BuildServiceProvider()
+            .GetRequiredService<IOptions<HealthCheckServiceOptions>>()
+            .Value;
+
+        // Assert
+        options.Registrations.ShouldHaveSingleItem().Name.ShouldBe(DatabaseExtensions.HealthCheckName);
     }
 
     // Resolving the context builds its options but does not connect to the database.

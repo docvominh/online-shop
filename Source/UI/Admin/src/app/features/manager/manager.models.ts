@@ -106,3 +106,12 @@ export interface ManagedOrder {
     shippingFee: number;
     total: number;
 }
+
+// A service's /health/ready (Shared.Observability/HealthCheckExtensions.cs).
+export type HealthStatus = 'Healthy' | 'Degraded' | 'Unhealthy';
+
+export interface HealthReport {
+    status: HealthStatus;
+    durationMs: number;
+    checks: { name: string; status: HealthStatus; durationMs: number }[];
+}

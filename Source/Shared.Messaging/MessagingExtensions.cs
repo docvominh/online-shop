@@ -8,6 +8,8 @@ namespace Shared.Messaging;
 
 public static class MessagingExtensions
 {
+    private const string HealthCheckName = "messaging";
+
     // Registers the message broker with a transactional outbox in TDbContext (register it first, e.g. with AddDatabase),
     // so a database change and the messages it causes are saved together and nothing is lost or sent twice if the
     // service crashes in between.
@@ -22,6 +24,9 @@ public static class MessagingExtensions
         services.AddMassTransit(bus =>
             {
                 bus.SetKebabCaseEndpointNameFormatter();
+
+                // MassTransit's own health check (/health/ready): Unhealthy while the bus can't reach the broker.
+                bus.ConfigureHealthCheckOptions(health => health.Name = HealthCheckName);
 
                 // Messages published outside a consumer (e.g. from a controller) are written to the outbox on SaveChanges.
                 bus.AddEntityFrameworkOutbox<TDbContext>(outbox =>
