@@ -14,12 +14,18 @@ public interface IProductAdminService
 
     public Task<Domain.Product?> GetAsync(Guid id, CancellationToken cancellationToken);
 
-    // Both throw ValidationException for an unknown tag, a FriendlyUrl already in use, or a discount above the price.
+    // Both throw ValidationException for an unknown tag, a FriendlyUrl already in use, a discount above the price, or a
+    // laptop spec with an unknown manufacturer or processor, or discontinued before its release.
     // Every save tells Order what checkout needs to know about the product (ProductUpdated).
     public Task<Domain.Product> CreateAsync(SaveProductRequest request, string actor, CancellationToken cancellationToken);
 
     // Null when there is no such product.
     public Task<Domain.Product?> UpdateAsync(Guid id, SaveProductRequest request, string actor, CancellationToken cancellationToken);
+
+    // Choices for a laptop's specification, by name.
+    public Task<List<ManufacturerOption>> GetManufacturersAsync(CancellationToken cancellationToken);
+
+    public Task<List<ProcessorOption>> GetProcessorsAsync(CancellationToken cancellationToken);
 }
 
 public sealed class ProductAdminService(ProductDbContext db, IPublishEndpoint publishEndpoint, TimeProvider timeProvider, IFileService files)
@@ -59,11 +65,24 @@ public sealed class ProductAdminService(ProductDbContext db, IPublishEndpoint pu
         return product;
     }
 
+    public Task<List<ManufacturerOption>> GetManufacturersAsync(CancellationToken cancellationToken) =>
+        db.Manufacturers.OrderBy(m => m.Name).Select(m => new ManufacturerOption(m.Id, m.Name)).ToListAsync(cancellationToken);
+
+    public Task<List<ProcessorOption>> GetProcessorsAsync(CancellationToken cancellationToken) =>
+        db.Processors.OrderBy(p => p.Name)
+            .Select(p => new ProcessorOption(p.Id, p.Name, p.Manufacturer.Name, p.Architecture))
+            .ToListAsync(cancellationToken);
+
     private async Task<List<Domain.Tag>> ValidateAsync(Guid? productId, SaveProductRequest request, CancellationToken cancellationToken)
     {
         if (request.PriceDiscounted > request.Price)
         {
             throw new ValidationException(nameof(request.PriceDiscounted), "The discounted price can't be higher than the price.");
+        }
+
+        if (request.Spec is { } spec)
+        {
+            await ValidateSpecAsync(spec, cancellationToken);
         }
 
         var url = request.FriendlyUrl.Trim().ToLowerInvariant();
@@ -79,6 +98,31 @@ public sealed class ProductAdminService(ProductDbContext db, IPublishEndpoint pu
         return tags.Count == tagIds.Count
             ? tags
             : throw new ValidationException(nameof(request.SelectedTagIds), "Some selected tags no longer exist.");
+    }
+
+    private async Task ValidateSpecAsync(SaveLaptopSpecRequest spec, CancellationToken cancellationToken)
+    {
+        const string prefix = nameof(SaveProductRequest.Spec) + ".";
+
+        if (spec.DiscontinuedDate < spec.ReleaseDate)
+        {
+            throw new ValidationException(prefix + nameof(spec.DiscontinuedDate), "A laptop can't be discontinued before it is released.");
+        }
+
+        if (!spec.Colors.Any(c => !string.IsNullOrWhiteSpace(c)))
+        {
+            throw new ValidationException(prefix + nameof(spec.Colors), "Colour is required");
+        }
+
+        if (!await db.Manufacturers.AnyAsync(m => m.Id == spec.ManufacturerId, cancellationToken))
+        {
+            throw new ValidationException(prefix + nameof(spec.ManufacturerId), "The manufacturer no longer exists.");
+        }
+
+        if (!await db.Processors.AnyAsync(p => p.Id == spec.ProcessorId, cancellationToken))
+        {
+            throw new ValidationException(prefix + nameof(spec.ProcessorId), "The processor no longer exists.");
+        }
     }
 
     // The event goes to the outbox and is saved in the same transaction as the product.

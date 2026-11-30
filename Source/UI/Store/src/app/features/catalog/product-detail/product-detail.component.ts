@@ -1,18 +1,20 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
+import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Title } from '@angular/platform-browser';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { CartService, MAX_QUANTITY } from '../../../core/cart.service';
 import { PricePipe } from '@shop/shared';
-import { ProductDetail } from '../catalog.models';
+import { LaptopFeature, ProductDetail } from '../catalog.models';
+import { ARCHITECTURE_NAMES, FEATURE_NAMES, LINE_NAMES, formatSize } from '../laptops/laptop-format';
 import { CatalogService } from '../catalog.service';
 
 @Component({
     selector: 'app-product-detail',
     standalone: true,
-    imports: [FormsModule, RouterLink, PricePipe],
+    imports: [FormsModule, RouterLink, PricePipe, DatePipe],
     templateUrl: './product-detail.component.html',
     styleUrl: './product-detail.component.scss',
 })
@@ -33,6 +35,9 @@ export class ProductDetailComponent {
         return Math.max(0, Math.min(MAX_QUANTITY, product.available - inCart));
     });
     quantity = 1;
+    readonly lineNames = LINE_NAMES;
+    readonly architectureNames = ARCHITECTURE_NAMES;
+    readonly formatSize = formatSize;
 
     constructor() {
         // The same component is reused when navigating between products.
@@ -72,5 +77,9 @@ export class ProductDetailComponent {
         }
         this.cart.add(this.product()!.id, quantity);
         this.message.set({ type: 'success', text: `Added ${quantity} to your cart.` });
+    }
+
+    featureList(features: LaptopFeature[]): string {
+        return features.map(feature => FEATURE_NAMES[feature]).join(', ');
     }
 }

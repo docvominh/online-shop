@@ -3,7 +3,8 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { ProductComposeComponent } from './product-compose.component';
-import { ProductForm } from '../../manager.models';
+import { LaptopSpecComponent } from './laptop-spec.component';
+import { LaptopSpecForm, ProductForm } from '../../manager.models';
 
 describe('ProductComposeComponent', () => {
     let http: HttpTestingController;
@@ -45,8 +46,30 @@ describe('ProductComposeComponent', () => {
         if (id) http.expectOne(request => request.url === '/api/manager/files' && request.params.get('productId') === id).flush(images);
         await fixture.whenStable();
         fixture.detectChanges();
-        return { component: fixture.componentInstance, navigate };
+        return { component: fixture.componentInstance, navigate, fixture };
     }
+    const laptop: LaptopSpecForm = {
+        manufacturerId: 'm1',
+        processorId: 'c1',
+        productLine: 'MacBookAir',
+        modelName: 'MacBook Air (M1, 2020)',
+        releaseDate: '2020-11-17',
+        discontinuedDate: '',
+        screenInches: 13.3,
+        resolutionWidth: 2560,
+        resolutionHeight: 1600,
+        weightKg: 1.29,
+        ramMb: 8192,
+        storageMb: 262144,
+        storageType: 'Ssd',
+        batteryHours: null,
+        colors: ['Gold'],
+        features: ['TouchId'],
+    };
+    const lookups = () => {
+        http.expectOne('/api/manager/manufacturers').flush([{ id: 'm1', name: 'Apple' }]);
+        http.expectOne('/api/manager/processors').flush([{ id: 'c1', name: 'Apple M1 (8-core)', manufacturer: 'Apple', architecture: 'Arm64' }]);
+    };
     afterEach(() => http.verify());
 
     it('creates a product with size, prices and tags', async () => {
@@ -133,5 +156,94 @@ describe('ProductComposeComponent', () => {
         await fixture.whenStable();
         expect(fixture.componentInstance.loaded()).toBeFalse();
         expect(fixture.componentInstance.error()).toBe('Unable to load the product.');
+    });
+
+    it('adds a laptop section that loads its choices, and sends the spec with empty values as null', async () => {
+        const { component, fixture } = await render(null);
+        component.product = { ...saved, id: undefined };
+
+        component.setLaptop(true);
+        fixture.detectChanges();
+        lookups();
+        await fixture.whenStable();
+        fixture.detectChanges();
+        Object.assign(component.product.spec!, laptop);
+
+        const saving = component.save();
+        const request = http.expectOne('/api/manager/products');
+        expect(request.request.body.spec).toEqual({ ...laptop, discontinuedDate: null, batteryHours: null });
+        request.flush(saved);
+        await saving;
+        expect((fixture.nativeElement as HTMLElement).textContent).toContain('Apple M1 (8-core) (Apple)');
+    });
+
+    it('saves a laptop as an ordinary product once the laptop box is unticked', async () => {
+        const { component, fixture } = await render('p3');
+        component.setLaptop(true);
+        fixture.detectChanges();
+        lookups();
+
+        component.setLaptop(false);
+
+        const saving = component.save();
+        const request = http.expectOne('/api/manager/products/p3');
+        expect(request.request.body.spec).toBeNull();
+        request.flush(saved);
+        await saving;
+    });
+
+    it('parses comma-separated colours and toggles features', async () => {
+        const { component, fixture } = await render(null);
+        component.setLaptop(true);
+        fixture.detectChanges();
+        lookups();
+        const section = fixture.debugElement.query(debug => debug.name === 'app-laptop-spec').componentInstance as LaptopSpecComponent;
+
+        section.setColors(' Silver, , Space Gray,');
+        section.toggleFeature('TouchBar');
+        section.toggleFeature('TouchBar');
+        section.toggleFeature('Retina');
+
+        expect(component.product.spec!.colors).toEqual(['Silver', 'Space Gray']);
+        expect(section.colorsText).toBe(' Silver, , Space Gray,');
+        expect(component.product.spec!.features).toEqual(['Retina']);
+    });
+
+    it('says so when the laptop choices cannot be loaded', async () => {
+        const { component, fixture } = await render(null);
+        component.setLaptop(true);
+        fixture.detectChanges();
+        http.expectOne('/api/manager/manufacturers').flush(null, { status: 500, statusText: 'Server error' });
+        http.expectOne('/api/manager/processors').flush([]);
+        await fixture.whenStable();
+        fixture.detectChanges();
+        expect((fixture.nativeElement as HTMLElement).textContent).toContain('Unable to load manufacturers and processors.');
+    });
+
+    it('sends the image credit with the product', async () => {
+        const { component } = await render(null);
+        component.product = { ...saved, id: undefined, imageCredit: 'Photo: [Jane](https://commons.wikimedia.org/wiki/File:X.jpg) · CC0' };
+
+        const saving = component.save();
+        const request = http.expectOne('/api/manager/products');
+        expect(request.request.body.imageCredit).toBe('Photo: [Jane](https://commons.wikimedia.org/wiki/File:X.jpg) · CC0');
+        request.flush(saved);
+        await saving;
+    });
+
+    it('offers the Dell and Lenovo product lines and the newer features in the laptop section', async () => {
+        const { component, fixture } = await render(null);
+        component.setLaptop(true);
+        fixture.detectChanges();
+        lookups();
+        await fixture.whenStable();
+        fixture.detectChanges();
+
+        const text = (fixture.nativeElement as HTMLElement).textContent!;
+        expect(Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('#productLine option')).map(o => o.textContent!.trim())).toEqual(
+            jasmine.arrayContaining(['XPS', 'ThinkPad', 'Legion']),
+        );
+        expect(text).toContain('Fingerprint reader');
+        expect(text).toContain('OLED');
     });
 });

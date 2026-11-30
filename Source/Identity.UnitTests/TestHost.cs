@@ -85,7 +85,7 @@ internal sealed partial class TestHost : IDisposable
     // The link of the last email sent, as the store receives it: path and decoded query values.
     public (string Path, Dictionary<string, string> Query) LastLink()
     {
-        var html = ((EmailMessage)Emails.Invocations.Last().Arguments[0]).Html;
+        var html = ((EmailMessage)Emails.Invocations.Last().Arguments[0]!).Html;
         var href = WebUtility.HtmlDecode(LinkPattern().Match(html).Groups[1].Value);
         Uri uri = new (href);
 

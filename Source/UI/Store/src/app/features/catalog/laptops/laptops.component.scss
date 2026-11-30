@@ -1,0 +1,28 @@
+.laptops {
+    margin-top: 16px;
+    margin-bottom: 16px;
+    padding-inline: 16px;
+}
+
+.filter {
+    margin-bottom: 1.25rem;
+
+    .checkbox {
+        display: block;
+        margin-bottom: 0.25rem;
+    }
+}
+
+.count {
+    color: var(--bulma-grey);
+}
+
+.gap {
+    gap: 0.5rem;
+}
+
+.specs {
+    font-size: 0.8rem;
+    color: var(--bulma-grey);
+    margin-top: 0.25rem;
+}

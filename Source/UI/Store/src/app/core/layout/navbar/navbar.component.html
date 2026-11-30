@@ -14,6 +14,7 @@
 </ng-template>
 
 <ng-template #categoryLinks>
+    <a class="navbar-item" routerLink="/laptops">Laptops</a>
     @for (category of categories; track category.slug) {
         <a class="navbar-item" [routerLink]="['/category', category.slug]">{{ category.name }}</a>
     }

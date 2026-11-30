@@ -194,4 +194,21 @@ public sealed class CatalogServiceTests
         // Assert
         product.ShouldNotBeNull().Available.ShouldBe(0);
     }
+
+    [TestMethod]
+    public async Task GetAsync_ShouldRenderTheImageCreditAsHtml_OrNone()
+    {
+        // Arrange
+        db.Products.Add(new Api.Domain.Product(Guid.NewGuid(), Details("Laptop", "laptop-1") with { ImageCredit = "Photo: [Jane](https://x.org/f) · CC0" },
+            [NewTag("laptop")], "admin", Now));
+        await db.SaveChangesAsync();
+
+        // Act
+        var credited = await sut.GetAsync("laptop-1", false, CancellationToken.None);
+        var uncredited = await sut.GetAsync("fuse-box-12", false, CancellationToken.None);
+
+        // Assert
+        credited!.ImageCreditHtml.ShouldBe("<p>Photo: <a href=\"https://x.org/f\">Jane</a> · CC0</p>\n");
+        uncredited!.ImageCreditHtml.ShouldBeNull();
+    }
 }

@@ -2,6 +2,8 @@ using Markdig;
 
 using Microsoft.EntityFrameworkCore;
 
+using Product.Api.Domain;
+
 namespace Product.Api.Features.Catalog;
 
 // Public view of a product: partner pricing is deliberately left out. Available is the units a customer can buy now
@@ -31,8 +33,60 @@ public sealed record ProductDetail(
     bool LargeItem,
     IReadOnlyList<string> Tags,
     bool Draft,
-    int Available
+    int Available,
+    // Null when the product is not a laptop.
+    LaptopSpecView? Spec = null,
+    // The photo's credit and licence, rendered from Markdown; null when there is none.
+    string? ImageCreditHtml = null
 );
+
+public sealed record LaptopSpecView(
+    string Manufacturer,
+    ProductLine ProductLine,
+    string ModelName,
+    DateOnly ReleaseDate,
+    DateOnly? DiscontinuedDate,
+    string Processor,
+    string ProcessorMaker,
+    CpuArchitecture Architecture,
+    int CpuCores,
+    decimal ClockGhz,
+    decimal ScreenInches,
+    int ResolutionWidth,
+    int ResolutionHeight,
+    decimal WeightKg,
+    int RamMb,
+    int StorageMb,
+    StorageType StorageType,
+    decimal? BatteryHours,
+    IReadOnlyList<string> Colors,
+    IReadOnlyList<LaptopFeatures> Features
+)
+{
+    public static LaptopSpecView From(LaptopSpec spec) =>
+        new (
+            spec.Manufacturer.Name,
+            spec.ProductLine,
+            spec.ModelName,
+            spec.ReleaseDate,
+            spec.DiscontinuedDate,
+            spec.Processor.Name,
+            spec.Processor.Manufacturer.Name,
+            spec.Processor.Architecture,
+            spec.Processor.CpuCores,
+            spec.Processor.ClockGhz,
+            spec.ScreenInches,
+            spec.ResolutionWidth,
+            spec.ResolutionHeight,
+            spec.WeightKg,
+            spec.RamMb,
+            spec.StorageMb,
+            spec.StorageType,
+            spec.BatteryHours,
+            spec.Colors,
+            spec.Features.Split()
+        );
+}
 
 public interface ICatalogService
 {
@@ -46,7 +100,7 @@ public interface ICatalogService
 
 public sealed class CatalogService(ProductDbContext db) : ICatalogService
 {
-    public const int SearchLimit = 48;
+    private const int SearchLimit = 48;
 
     public async Task<List<ProductSummary>> SearchAsync(string? search, string? tag, CancellationToken cancellationToken)
     {
@@ -86,6 +140,8 @@ public sealed class CatalogService(ProductDbContext db) : ICatalogService
     {
         var url = friendlyUrl.ToLowerInvariant();
         var product = await db.Products.AsNoTracking()
+            .Include(p => p.Spec!.Manufacturer)
+            .Include(p => p.Spec!.Processor.Manufacturer)
             .FirstOrDefaultAsync(p => p.FriendlyUrl == url && (p.Published || includeDrafts), cancellationToken);
 
         if (product is null)
@@ -107,7 +163,9 @@ public sealed class CatalogService(ProductDbContext db) : ICatalogService
             product.ProductSize == Domain.ProductSize.Large,
             product.Tags.Select(t => t.Name).Order().ToList(),
             !product.Published,
-            available
+            available,
+            product.Spec is null ? null : LaptopSpecView.From(product.Spec),
+            product.ImageCredit is null ? null : Markdown.ToHtml(product.ImageCredit)
         );
     }
 }

@@ -11,6 +11,10 @@
                     <figure class="main-image">
                         <img [src]="product.productImage" [alt]="product.name" />
                     </figure>
+                    @if (product.imageCreditHtml) {
+                        <!-- Rendered from Markdown by the Api; free photo licences require the credit. -->
+                        <div class="image-credit" [innerHTML]="product.imageCreditHtml"></div>
+                    }
                 </div>
 
                 <div class="column is-7 pt-0">
@@ -34,7 +38,9 @@
                     @if (canBuy()) {
                         <div class="buy mt-4">
                             <div class="quantity">
-                                <button type="button" class="button decrease" [disabled]="maxAddable() === 0" (click)="step(-1)" aria-label="Decrease quantity">−</button>
+                                <button type="button" class="button decrease" [disabled]="maxAddable() === 0" (click)="step(-1)" aria-label="Decrease quantity">
+                                    −
+                                </button>
                                 <input
                                     class="input"
                                     type="number"
@@ -45,7 +51,9 @@
                                     [disabled]="maxAddable() === 0"
                                     aria-label="Quantity"
                                 />
-                                <button type="button" class="button increase" [disabled]="maxAddable() === 0" (click)="step(1)" aria-label="Increase quantity">+</button>
+                                <button type="button" class="button increase" [disabled]="maxAddable() === 0" (click)="step(1)" aria-label="Increase quantity">
+                                    +
+                                </button>
                             </div>
                             <button type="button" class="button is-primary add-to-cart" [disabled]="maxAddable() === 0" (click)="addToCart()">
                                 <i class="fa-solid fa-cart-shopping mr-2" aria-hidden="true"></i>
@@ -70,6 +78,69 @@
                     </ul>
                 </div>
             </div>
+
+            @if (product.spec; as spec) {
+                <h2 class="title is-4 mt-5">Specifications</h2>
+                <table class="table is-narrow is-fullwidth specifications">
+                    <tbody>
+                        <tr>
+                            <th>Brand</th>
+                            <td>{{ spec.manufacturer }}</td>
+                        </tr>
+                        <tr>
+                            <th>Model</th>
+                            <td>{{ spec.modelName }}</td>
+                        </tr>
+                        <tr>
+                            <th>Product line</th>
+                            <td>{{ lineNames[spec.productLine] }}</td>
+                        </tr>
+                        <tr>
+                            <th>Released</th>
+                            <td>{{ spec.releaseDate | date: 'MMMM y' }}{{ spec.discontinuedDate ? ' – ' + (spec.discontinuedDate | date: 'MMMM y') : '' }}</td>
+                        </tr>
+                        <tr>
+                            <th>Processor</th>
+                            <td>
+                                {{ spec.processor }} ({{ spec.processorMaker }}, {{ architectureNames[spec.architecture] || spec.architecture }},
+                                {{ spec.cpuCores }}-core, {{ spec.clockGhz }} GHz)
+                            </td>
+                        </tr>
+                        <tr>
+                            <th>Display</th>
+                            <td>{{ spec.screenInches }}-inch, {{ spec.resolutionWidth }} × {{ spec.resolutionHeight }}</td>
+                        </tr>
+                        <tr>
+                            <th>Memory</th>
+                            <td>{{ formatSize(spec.ramMb) }}</td>
+                        </tr>
+                        <tr>
+                            <th>Storage</th>
+                            <td>{{ formatSize(spec.storageMb) }} {{ spec.storageType === 'Ssd' ? 'SSD' : 'hard drive' }}</td>
+                        </tr>
+                        <tr>
+                            <th>Weight</th>
+                            <td>{{ spec.weightKg }} kg</td>
+                        </tr>
+                        @if (spec.batteryHours) {
+                            <tr>
+                                <th>Battery</th>
+                                <td>Up to {{ spec.batteryHours }} hours</td>
+                            </tr>
+                        }
+                        <tr>
+                            <th>Colours</th>
+                            <td>{{ spec.colors.join(', ') }}</td>
+                        </tr>
+                        @if (spec.features.length) {
+                            <tr>
+                                <th>Features</th>
+                                <td>{{ featureList(spec.features) }}</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
 
             <h2 class="title is-4 mt-5">Description</h2>
             <!-- Rendered from Markdown by the Api; Angular sanitises it on binding. -->

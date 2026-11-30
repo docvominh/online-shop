@@ -6,6 +6,7 @@ import { ManagerService } from '../../manager.service';
 import { TagPickerComponent } from './tag-picker.component';
 import { MarkdownEditorComponent } from './markdown-editor.component';
 import { AttachmentsComponent } from './attachments.component';
+import { LaptopSpecComponent, newLaptopSpec } from './laptop-spec.component';
 import { addressErrors } from '@shop/shared';
 
 const LIST_URL = '/products';
@@ -13,7 +14,7 @@ const LIST_URL = '/products';
 @Component({
     selector: 'app-product-compose',
     standalone: true,
-    imports: [FormsModule, TagPickerComponent, MarkdownEditorComponent, AttachmentsComponent],
+    imports: [FormsModule, TagPickerComponent, MarkdownEditorComponent, AttachmentsComponent, LaptopSpecComponent],
     templateUrl: './product-compose.component.html',
     styleUrls: ['./product-compose.component.scss'],
 })
@@ -40,6 +41,8 @@ export class ProductComposeComponent {
         pricePartner: null,
         publish: false,
         tagIds: [],
+        spec: null,
+        imageCredit: null,
     };
     // Uploaded while creating; sent with the save so they are linked to the new product.
     fileIds: string[] = [];
@@ -58,10 +61,12 @@ export class ProductComposeComponent {
         this.error.set('');
         this.fieldErrors.set({});
         try {
-            const { id: _id, tagIds, ...product } = this.product;
+            const { id: _id, tagIds, spec, ...product } = this.product;
             // An existing product's uploads are linked as they happen.
             const links = this.id === null ? { fileIds: this.fileIds } : {};
-            await this.manager.saveProduct(this.id, { ...product, selectedTagIds: tagIds, ...links });
+            // Cleared date and number inputs come back as '' or null; the Api wants null.
+            const laptop = spec ? { ...spec, discontinuedDate: spec.discontinuedDate || null, batteryHours: spec.batteryHours || null } : null;
+            await this.manager.saveProduct(this.id, { ...product, spec: laptop, selectedTagIds: tagIds, ...links });
             await this.router.navigateByUrl(LIST_URL);
         } catch (error) {
             const { fields, general } = addressErrors(error);
@@ -77,6 +82,11 @@ export class ProductComposeComponent {
         this.fileIds = files.map(file => file.id);
         const image = files.find(file => !file.name.toLowerCase().endsWith('.pdf'));
         if (!this.product.productImage && image) this.product.productImage = image.url;
+    }
+
+    // A laptop gets a specification section; unticking it saves the product without one.
+    setLaptop(laptop: boolean): void {
+        this.product.spec = laptop ? newLaptopSpec() : null;
     }
 
     cancel(): void {

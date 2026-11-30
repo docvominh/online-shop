@@ -1,6 +1,7 @@
 using System.Reflection;
 
 using DbUp;
+using DbUp.Engine;
 using DbUp.Engine.Output;
 
 using Microsoft.Extensions.Configuration;
@@ -33,18 +34,7 @@ public static class DatabaseRunner
             return Fail("Missing ConnectionStrings:Database. Set it in appsettings or the ConnectionStrings__Database environment variable.");
         }
 
-        var seed = args.Contains("--seed");
-
-        EnsureDatabase.For.PostgresqlDatabase(connectionString, new TargetDatabaseLog(connectionString, new ConsoleUpgradeLog()));
-
-        var result = DeployChanges.To
-            .PostgresqlDatabase(connectionString)
-            .JournalToPostgresqlTable("public", "_SchemaVersions")
-            .WithScriptsEmbeddedInAssembly(scripts, name => name.Contains(".Migrations.") || (seed && name.Contains(".Seed.")))
-            .WithTransactionPerScript()
-            .LogToConsole()
-            .Build()
-            .PerformUpgrade();
+        var result = Upgrade(scripts, connectionString, args.Contains("--seed"));
 
         if (!result.Successful)
         {
@@ -56,6 +46,21 @@ public static class DatabaseRunner
         Console.ResetColor();
 
         return 0;
+    }
+
+    // Creates the database if needed and runs the scripts not yet journaled. Also used by integration tests.
+    public static DatabaseUpgradeResult Upgrade(Assembly scripts, string connectionString, bool seed)
+    {
+        EnsureDatabase.For.PostgresqlDatabase(connectionString, new TargetDatabaseLog(connectionString, new ConsoleUpgradeLog()));
+
+        return DeployChanges.To
+            .PostgresqlDatabase(connectionString)
+            .JournalToPostgresqlTable("public", "_SchemaVersions")
+            .WithScriptsEmbeddedInAssembly(scripts, name => name.Contains(".Migrations.") || (seed && name.Contains(".Seed.")))
+            .WithTransactionPerScript()
+            .LogToConsole()
+            .Build()
+            .PerformUpgrade();
     }
 
     private static int Fail(string message)

@@ -16,6 +16,10 @@ public class ProductDbContext(DbContextOptions<ProductDbContext> options) : DbCo
 
     public DbSet<ProductStock> Stocks => Set<ProductStock>();
 
+    public DbSet<Manufacturer> Manufacturers => Set<Manufacturer>();
+
+    public DbSet<Processor> Processors => Set<Processor>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<Domain.Product>(product =>
@@ -25,6 +29,7 @@ public class ProductDbContext(DbContextOptions<ProductDbContext> options) : DbCo
                 product.Property(p => p.Name).HasMaxLength(200);
                 product.Property(p => p.ShortDescription).HasMaxLength(500);
                 product.Property(p => p.ProductImage).HasMaxLength(500);
+                product.Property(p => p.ImageCredit).HasMaxLength(500);
                 product.Property(p => p.ProductSize).HasConversion<string>().HasMaxLength(16);
                 product.Property(p => p.Price).HasPrecision(18, 2);
                 product.Property(p => p.PriceDiscounted).HasPrecision(18, 2);
@@ -41,6 +46,41 @@ public class ProductDbContext(DbContextOptions<ProductDbContext> options) : DbCo
                         owner => owner.HasOne(typeof(Domain.Product)).WithMany().HasForeignKey("ProductId")
                     );
                 product.Navigation(p => p.Tags).AutoInclude();
+                product.OwnsOne(p => p.Spec, spec =>
+                    {
+                        spec.ToTable("LaptopSpecs");
+                        spec.WithOwner().HasForeignKey("ProductId");
+                        spec.HasOne(s => s.Manufacturer).WithMany().HasForeignKey(s => s.ManufacturerId).OnDelete(DeleteBehavior.Restrict);
+                        spec.HasOne(s => s.Processor).WithMany().HasForeignKey(s => s.ProcessorId).OnDelete(DeleteBehavior.Restrict);
+                        spec.HasIndex(s => s.ProductLine);
+                        spec.HasIndex(s => s.ReleaseDate);
+                        spec.Property(s => s.ProductLine).HasConversion<string>().HasMaxLength(32);
+                        spec.Property(s => s.ModelName).HasMaxLength(200);
+                        spec.Property(s => s.ScreenInches).HasPrecision(3, 1);
+                        spec.Property(s => s.WeightKg).HasPrecision(4, 2);
+                        spec.Property(s => s.StorageType).HasConversion<string>().HasMaxLength(8);
+                        spec.Property(s => s.BatteryHours).HasPrecision(4, 1);
+                    }
+                );
+            }
+        );
+
+        modelBuilder.Entity<Manufacturer>(manufacturer =>
+            {
+                manufacturer.HasIndex(m => m.Name).IsUnique();
+                manufacturer.Property(m => m.Name).HasMaxLength(100);
+                manufacturer.Property(m => m.Country).HasMaxLength(100);
+            }
+        );
+
+        modelBuilder.Entity<Processor>(processor =>
+            {
+                processor.HasIndex(p => p.Name).IsUnique();
+                processor.Property(p => p.Name).HasMaxLength(100);
+                processor.Property(p => p.Family).HasMaxLength(50);
+                processor.Property(p => p.Architecture).HasConversion<string>().HasMaxLength(16);
+                processor.Property(p => p.ClockGhz).HasPrecision(5, 3);
+                processor.HasOne(p => p.Manufacturer).WithMany().HasForeignKey(p => p.ManufacturerId).OnDelete(DeleteBehavior.Restrict);
             }
         );
 

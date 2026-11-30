@@ -37,6 +37,22 @@ public class ManagerProductController(IProductAdminService productService) : Con
     private string Actor => User.Identity?.Name ?? throw new InvalidOperationException("The access token has no name claim.");
 }
 
+// Choices for a laptop's specification on the product form.
+[ApiController]
+[Route("api/manager")]
+[Produces("application/json")]
+[Authorize(Roles = Roles.Admin)]
+public class ManagerLaptopLookupController(IProductAdminService productService) : ControllerBase
+{
+    [HttpGet("manufacturers")]
+    public Task<List<ManufacturerOption>> Manufacturers(CancellationToken cancellationToken) =>
+        productService.GetManufacturersAsync(cancellationToken);
+
+    [HttpGet("processors")]
+    public Task<List<ProcessorOption>> Processors(CancellationToken cancellationToken) =>
+        productService.GetProcessorsAsync(cancellationToken);
+}
+
 [ApiController]
 [Route("api/manager/tags")]
 [Produces("application/json")]

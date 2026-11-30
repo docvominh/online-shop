@@ -94,4 +94,20 @@ public sealed class ProductTests
         // Assert
         create.ShouldThrow<ArgumentException>();
     }
+
+    [TestMethod]
+    [DataRow(" Photo: Jane · CC0 ", "Photo: Jane · CC0")]
+    [DataRow("   ", null)]
+    [DataRow(null, null)]
+    public void Constructor_ShouldKeepATrimmedImageCredit_OrNone(string? credit, string? expected)
+    {
+        // Arrange
+        var details = Details() with { ImageCredit = credit };
+
+        // Act
+        var product = new Api.Domain.Product(Guid.NewGuid(), details, [NewTag()], "admin", Now);
+
+        // Assert
+        product.ImageCredit.ShouldBe(expected);
+    }
 }

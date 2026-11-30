@@ -118,3 +118,19 @@ $brand: #e10a1e;
         border-radius: 6px;
     }
 }
+
+.specifications th {
+    width: 30%;
+    font-weight: 600;
+}
+
+.image-credit {
+    font-size: 0.75rem;
+    color: var(--bulma-grey);
+    margin-top: 0.25rem;
+
+    // Injected HTML (a paragraph with a link), so its styles must reach past encapsulation.
+    ::ng-deep p {
+        margin: 0;
+    }
+}

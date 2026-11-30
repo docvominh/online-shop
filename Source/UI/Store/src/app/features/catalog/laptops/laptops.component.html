@@ -1,0 +1,185 @@
+@let page = result();
+<div class="container is-max-widescreen laptops">
+    <div class="columns">
+        <aside class="column is-3" aria-label="Filters">
+            <div class="is-flex is-justify-content-space-between is-align-items-center mb-3">
+                <h2 class="title is-6 mb-0">Filters</h2>
+                <button type="button" class="button is-small is-text" (click)="clear()">Clear all</button>
+            </div>
+
+            @if (page) {
+                <fieldset class="filter">
+                    <legend class="label">Brand</legend>
+                    @for (facet of page.facets.makers; track facet.value) {
+                        <label class="checkbox">
+                            <input type="checkbox" [checked]="values('makers').includes(facet.value)" (change)="toggle('makers', facet.value)" />
+                            {{ facet.value }} <span class="count">({{ facet.count }})</span>
+                        </label>
+                    }
+                </fieldset>
+
+                <fieldset class="filter">
+                    <legend class="label">Product line</legend>
+                    @for (facet of page.facets.lines; track facet.value) {
+                        <label class="checkbox">
+                            <input type="checkbox" [checked]="values('lines').includes(facet.value)" (change)="toggle('lines', facet.value)" />
+                            {{ lineNames[facet.value] || facet.value }} <span class="count">({{ facet.count }})</span>
+                        </label>
+                    }
+                </fieldset>
+
+                <fieldset class="filter">
+                    <legend class="label">Chip maker</legend>
+                    @for (facet of page.facets.chipMakers; track facet.value) {
+                        <label class="checkbox">
+                            <input type="checkbox" [checked]="values('chipMakers').includes(facet.value)" (change)="toggle('chipMakers', facet.value)" />
+                            {{ facet.value }} <span class="count">({{ facet.count }})</span>
+                        </label>
+                    }
+                </fieldset>
+
+                <fieldset class="filter">
+                    <legend class="label">Architecture</legend>
+                    @for (facet of page.facets.architectures; track facet.value) {
+                        <label class="checkbox">
+                            <input type="checkbox" [checked]="values('architectures').includes(facet.value)" (change)="toggle('architectures', facet.value)" />
+                            {{ architectureNames[facet.value] || facet.value }} <span class="count">({{ facet.count }})</span>
+                        </label>
+                    }
+                </fieldset>
+
+                <fieldset class="filter">
+                    <legend class="label">Release year</legend>
+                    <div class="is-flex gap">
+                        <div class="select is-small">
+                            <select aria-label="From year" [value]="value('yearFrom')" (change)="set('yearFrom', $any($event.target).value)">
+                                <option value="">From</option>
+                                @for (facet of page.facets.years; track facet.value) {
+                                    <option [value]="facet.value">{{ facet.value }}</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="select is-small">
+                            <select aria-label="To year" [value]="value('yearTo')" (change)="set('yearTo', $any($event.target).value)">
+                                <option value="">To</option>
+                                @for (facet of page.facets.years; track facet.value) {
+                                    <option [value]="facet.value">{{ facet.value }}</option>
+                                }
+                            </select>
+                        </div>
+                    </div>
+                </fieldset>
+
+                <fieldset class="filter">
+                    <legend class="label">Size and weight</legend>
+                    <div class="select is-small is-fullwidth mb-2">
+                        <select aria-label="Maximum weight" [value]="value('weightMax')" (change)="set('weightMax', $any($event.target).value)">
+                            <option value="">Any weight</option>
+                            @for (weight of weights; track weight) {
+                                <option [value]="weight">Up to {{ weight }} kg</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="is-flex gap">
+                        <input
+                            class="input is-small"
+                            type="number"
+                            step="0.1"
+                            min="0"
+                            placeholder="Min in."
+                            aria-label="Minimum screen inches"
+                            [value]="value('screenMin')"
+                            (change)="set('screenMin', $any($event.target).value)"
+                        />
+                        <input
+                            class="input is-small"
+                            type="number"
+                            step="0.1"
+                            min="0"
+                            placeholder="Max in."
+                            aria-label="Maximum screen inches"
+                            [value]="value('screenMax')"
+                            (change)="set('screenMax', $any($event.target).value)"
+                        />
+                    </div>
+                </fieldset>
+
+                <fieldset class="filter">
+                    <legend class="label">Memory and colour</legend>
+                    <div class="select is-small is-fullwidth mb-2">
+                        <select aria-label="Minimum memory" [value]="value('ramMinGb')" (change)="set('ramMinGb', $any($event.target).value)">
+                            <option value="">Any memory</option>
+                            @for (gb of memory; track gb) {
+                                <option [value]="gb">{{ gb }} GB or more</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="select is-small is-fullwidth">
+                        <select aria-label="Colour" [value]="value('color')" (change)="set('color', $any($event.target).value)">
+                            <option value="">Any colour</option>
+                            @for (facet of page.facets.colors; track facet.value) {
+                                <option [value]="facet.value">{{ facet.value }} ({{ facet.count }})</option>
+                            }
+                        </select>
+                    </div>
+                </fieldset>
+
+                <fieldset class="filter">
+                    <legend class="label">Features</legend>
+                    @for (feature of features; track feature) {
+                        <label class="checkbox">
+                            <input type="checkbox" [checked]="values('features').includes(feature)" (change)="toggle('features', feature)" />
+                            {{ featureNames[feature] }}
+                        </label>
+                    }
+                    <label class="checkbox mt-2">
+                        <input type="checkbox" [checked]="value('inStock') === 'true'" (change)="set('inStock', $any($event.target).checked)" />
+                        In stock only
+                    </label>
+                </fieldset>
+            }
+        </aside>
+
+        <section class="column is-9">
+            <div class="is-flex is-justify-content-space-between is-align-items-center mb-3">
+                <h1 class="title is-5 mb-0">
+                    Laptops
+                    @if (page) {
+                        <span class="has-text-grey">({{ page.total }})</span>
+                    }
+                </h1>
+                <div class="select is-small">
+                    <select aria-label="Sort" [value]="value('sort') || 'Newest'" (change)="set('sort', $any($event.target).value)">
+                        @for (sort of sorts; track sort.value) {
+                            <option [value]="sort.value">{{ sort.label }}</option>
+                        }
+                    </select>
+                </div>
+            </div>
+
+            @if (error()) {
+                <div class="notification is-danger" role="alert">{{ error() }}</div>
+            } @else if (page) {
+                <div class="columns is-mobile is-multiline">
+                    @for (laptop of page.items; track laptop.id) {
+                        <div class="column is-4-desktop is-6-mobile">
+                            <app-product-card [product]="laptop" />
+                        </div>
+                    } @empty {
+                        <p class="column is-12">No laptops match these filters. <a routerLink="/laptops">Clear all filters</a>.</p>
+                    }
+                </div>
+
+                @if (pages() > 1) {
+                    <nav class="pagination is-small is-centered" role="navigation" aria-label="Pages">
+                        <button type="button" class="pagination-previous" [disabled]="page.page <= 1" (click)="goTo(page.page - 1)">Previous</button>
+                        <button type="button" class="pagination-next" [disabled]="page.page >= pages()" (click)="goTo(page.page + 1)">Next</button>
+                        <p class="pagination-list">Page {{ page.page }} of {{ pages() }}</p>
+                    </nav>
+                }
+            } @else {
+                <p>Loading...</p>
+            }
+        </section>
+    </div>
+</div>

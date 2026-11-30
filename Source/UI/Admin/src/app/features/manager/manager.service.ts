@@ -9,6 +9,8 @@ import {
     ManagedOrderSummary,
     ManagedProduct,
     ManagedTag,
+    ManufacturerOption,
+    ProcessorOption,
     ProductForm,
     SaveProductRequest,
     SaveTagRequest,
@@ -33,6 +35,15 @@ export class ManagerService {
         return firstValueFrom(
             id === null ? this.http.post<ProductForm>('/api/manager/products', request) : this.http.put<ProductForm>(`/api/manager/products/${id}`, request),
         );
+    }
+
+    // Choices for a laptop's specification.
+    manufacturers(): Promise<ManufacturerOption[]> {
+        return firstValueFrom(this.http.get<ManufacturerOption[]>('/api/manager/manufacturers'));
+    }
+
+    processors(): Promise<ProcessorOption[]> {
+        return firstValueFrom(this.http.get<ProcessorOption[]>('/api/manager/processors'));
     }
 
     files(productId: string): Promise<ManagedFile[]> {

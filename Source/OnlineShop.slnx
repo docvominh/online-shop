@@ -22,6 +22,7 @@
   <Folder Name="/Product/">
     <Project Path="Product.Api/Product.Api.csproj" />
     <Project Path="Product.Database/Product.Database.csproj" />
+    <Project Path="Product.IntegrationTests/Product.IntegrationTests.csproj" />
     <Project Path="Product.UnitTests/Product.UnitTests.csproj" />
   </Folder>
   <Folder Name="/Share/">

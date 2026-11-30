@@ -149,4 +149,52 @@ describe('ProductDetailComponent', () => {
         expect(TestBed.inject(CartService).items()).toEqual([]);
         expect(component.message()).toBeNull();
     });
+
+    it('shows a laptop specification table, and none for other products', async () => {
+        const laptop: ProductDetail = {
+            ...product,
+            spec: {
+                manufacturer: 'Apple',
+                productLine: 'PowerBook',
+                modelName: 'PowerBook G4 (Titanium)',
+                releaseDate: '2001-01-09',
+                discontinuedDate: '2002-11-06',
+                processor: 'PowerPC G4 400 MHz',
+                processorMaker: 'Motorola',
+                architecture: 'PowerPC',
+                cpuCores: 1,
+                clockGhz: 0.4,
+                screenInches: 15.2,
+                resolutionWidth: 1152,
+                resolutionHeight: 768,
+                weightKg: 2.4,
+                ramMb: 128,
+                storageMb: 10240,
+                storageType: 'Hdd',
+                batteryHours: null,
+                colors: ['Titanium'],
+                features: ['Backlit', 'MagSafe'],
+            },
+            imageCreditHtml: '<p>Photo: <a href="https://commons.wikimedia.org/wiki/File:PowerBook_G4_Titanium.JPG">Tokumeigakarinoaoshima</a> · CC0</p>',
+        };
+        const { element } = await render(laptop);
+        const table = element.querySelector('.specifications')!.textContent!;
+        expect(table).toContain('BrandApple');
+        expect(table).toContain('ModelPowerBook G4 (Titanium)');
+        expect(table).toContain('January 2001 – November 2002');
+        expect(table).toContain('PowerPC G4 400 MHz (Motorola, PowerPC, 1-core, 0.4 GHz)');
+        expect(table).toContain('128 MB');
+        expect(table).toContain('10 GB hard drive');
+        expect(table).toContain('Backlit keyboard, MagSafe');
+        expect(table).not.toContain('Battery');
+        const credit = element.querySelector('.image-credit a') as HTMLAnchorElement;
+        expect(credit.href).toBe('https://commons.wikimedia.org/wiki/File:PowerBook_G4_Titanium.JPG');
+        expect(element.querySelector('.image-credit')!.textContent).toContain('CC0');
+    });
+
+    it('shows no specification table or photo credit for a product without them', async () => {
+        const { element } = await render();
+        expect(element.querySelector('.specifications')).toBeNull();
+        expect(element.querySelector('.image-credit')).toBeNull();
+    });
 });

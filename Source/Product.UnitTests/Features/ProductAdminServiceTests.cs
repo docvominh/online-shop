@@ -25,11 +25,15 @@ public sealed class ProductAdminServiceTests
     private readonly ProductDbContext db = NewDb();
     private readonly Mock<IPublishEndpoint> publishEndpoint = new ();
     private readonly Tag fuseBox = NewTag("fuse-box");
+    private readonly Manufacturer apple = NewManufacturer();
+    private Processor m3 = null!;
     private ProductAdminService sut = null!;
 
     [TestInitialize]
     public async Task SetUpAsync()
     {
+        m3 = NewProcessor(apple);
+        db.AddRange(apple, m3);
         db.Tags.Add(fuseBox);
         await db.SaveChangesAsync();
         var time = new FakeTimeProvider(Now);
@@ -149,5 +153,90 @@ public sealed class ProductAdminServiceTests
         // Assert
         (await db.ProductFiles.AsNoTracking().SingleAsync(f => f.Id == uploaded.Id)).ProductId.ShouldBe(product.Id);
         (await db.ProductFiles.AsNoTracking().SingleAsync(f => f.Id == someoneElses.Id)).ProductId.ShouldBe(otherProduct);
+    }
+
+    [TestMethod]
+    public async Task CreateAsync_ShouldSaveLaptopSpec()
+    {
+        // Arrange
+        var request = Request([fuseBox.Id], spec: SpecRequest(apple, m3));
+
+        // Act
+        var product = await sut.CreateAsync(request, "admin", CancellationToken.None);
+
+        // Assert
+        var form = ProductForm.From(await db.Products.AsNoTracking().SingleAsync(p => p.Id == product.Id));
+        form.Spec.ShouldNotBeNull();
+        form.Spec.ProcessorId.ShouldBe(m3.Id);
+        form.Spec.Colors.ShouldBe(["Midnight"]);
+        form.Spec.Features.ShouldBe([LaptopFeatures.MagSafe, LaptopFeatures.TouchId]);
+    }
+
+    [TestMethod]
+    public async Task CreateAsync_ShouldReject_UnknownManufacturer()
+    {
+        // Arrange
+        var request = Request([fuseBox.Id], spec: SpecRequest(NewManufacturer("Unknown"), m3));
+
+        // Act
+        var act = () => sut.CreateAsync(request, "admin", CancellationToken.None);
+
+        // Assert
+        (await act.ShouldThrowAsync<ValidationException>()).Field.ShouldBe("Spec.ManufacturerId");
+        (await db.Products.CountAsync()).ShouldBe(0);
+    }
+
+    [TestMethod]
+    public async Task CreateAsync_ShouldReject_DiscontinuedBeforeRelease()
+    {
+        // Arrange
+        var request = Request([fuseBox.Id], spec: SpecRequest(apple, m3, discontinued: new DateOnly(2020, 1, 1)));
+
+        // Act
+        var act = () => sut.CreateAsync(request, "admin", CancellationToken.None);
+
+        // Assert
+        (await act.ShouldThrowAsync<ValidationException>()).Field.ShouldBe("Spec.DiscontinuedDate");
+    }
+
+    [TestMethod]
+    public async Task CreateAsync_ShouldReject_BlankColours()
+    {
+        // Arrange
+        var request = Request([fuseBox.Id], spec: SpecRequest(apple, m3, colors: [" "]));
+
+        // Act
+        var act = () => sut.CreateAsync(request, "admin", CancellationToken.None);
+
+        // Assert
+        (await act.ShouldThrowAsync<ValidationException>()).Field.ShouldBe("Spec.Colors");
+    }
+
+    [TestMethod]
+    public async Task GetProcessorsAsync_ShouldNameTheProcessorsManufacturer()
+    {
+        // Arrange
+        var expected = new ProcessorOption(m3.Id, m3.Name, "Apple", CpuArchitecture.Arm64);
+
+        // Act
+        var processors = await sut.GetProcessorsAsync(CancellationToken.None);
+
+        // Assert
+        processors.ShouldBe([expected]);
+        (await sut.GetManufacturersAsync(CancellationToken.None)).ShouldBe([new ManufacturerOption(apple.Id, "Apple")]);
+    }
+
+    [TestMethod]
+    public async Task UpdateAsync_ShouldSaveTheImageCredit_AndReturnItOnTheForm()
+    {
+        // Arrange
+        var product = await sut.CreateAsync(Request([fuseBox.Id]), "admin", CancellationToken.None);
+        var request = Request([fuseBox.Id]) with { ImageCredit = "Photo: [Jane](https://commons.wikimedia.org/wiki/File:X.jpg) · CC0" };
+
+        // Act
+        var updated = await sut.UpdateAsync(product.Id, request, "admin", CancellationToken.None);
+
+        // Assert
+        ProductForm.From(updated!).ImageCredit.ShouldBe("Photo: [Jane](https://commons.wikimedia.org/wiki/File:X.jpg) · CC0");
     }
 }

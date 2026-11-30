@@ -33,6 +33,7 @@ builder.Services.AddConfiguredCors(builder.Configuration);
 
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<ICatalogService, CatalogService>();
+builder.Services.AddScoped<ILaptopCatalogService, LaptopCatalogService>();
 builder.Services.AddScoped<IProductAdminService, ProductAdminService>();
 builder.Services.AddScoped<ITagAdminService, TagAdminService>();
 

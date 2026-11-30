@@ -18,7 +18,11 @@ public sealed record ProductDetails(
     decimal Price,
     decimal? PriceDiscounted,
     decimal? PricePartner,
-    bool Published
+    bool Published,
+    // Null for a product that is not a laptop.
+    LaptopSpecDetails? Spec = null,
+    // Markdown, e.g. Photo: [Author](https://commons.wikimedia.org/wiki/File:…) · CC BY-SA 4.0
+    string? ImageCredit = null
 );
 
 public class Product
@@ -44,6 +48,9 @@ public class Product
 
     public string ProductImage { get; private set; } = null!;
 
+    // Who took the photo and its licence (Markdown); free licences such as CC BY-SA require it to be shown.
+    public string? ImageCredit { get; private set; }
+
     // Markdown.
     public string? Description { get; private set; }
 
@@ -68,6 +75,9 @@ public class Product
     public DateTimeOffset? PublishedOn { get; private set; }
 
     public List<Tag> Tags { get; private set; } = [];
+
+    // Null for a product that is not a laptop.
+    public LaptopSpec? Spec { get; private set; }
 
     public string CreatedBy { get; private init; } = null!;
 
@@ -99,6 +109,7 @@ public class Product
         Name = details.Name.Trim();
         FriendlyUrl = details.FriendlyUrl.Trim().ToLowerInvariant();
         ProductImage = details.ProductImage;
+        ImageCredit = string.IsNullOrWhiteSpace(details.ImageCredit) ? null : details.ImageCredit.Trim();
         ShortDescription = details.ShortDescription;
         Description = details.Description;
         ProductSize = details.ProductSize;
@@ -107,6 +118,7 @@ public class Product
         PricePartner = details.PricePartner;
         Published = details.Published;
         Tags = [.. tags];
+        Spec = details.Spec is null ? null : new LaptopSpec(details.Spec);
 
         if (Published && PublishedOn is null)
         {
