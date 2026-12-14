@@ -1,11 +1,21 @@
 {
+  "extraKnownMarketplaces": {
+    "dotnet-agent-skills": {
+      "source": {
+        "source": "github",
+        "repo": "dotnet/skills"
+      }
+    }
+  },
   "enabledPlugins": {
     "dotnet@dotnet-agent-skills": true,
+    "dotnet-aspnetcore@dotnet-agent-skills": true,
+    "dotnet-advanced@dotnet-agent-skills": true,
     "dotnet-data@dotnet-agent-skills": true,
     "dotnet-msbuild@dotnet-agent-skills": true,
-    "dotnet-upgrade@dotnet-agent-skills": true,
     "dotnet-nuget@dotnet-agent-skills": true,
-    "dotnet-template-engine@dotnet-agent-skills": true,
-    "dotnet-test@dotnet-agent-skills": true
+    "dotnet-test@dotnet-agent-skills": true,
+    "dotnet-upgrade@dotnet-agent-skills": false,
+    "dotnet-template-engine@dotnet-agent-skills": false
   }
 }

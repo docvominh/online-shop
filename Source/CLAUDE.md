@@ -26,35 +26,17 @@
 - Skip this for simple, obvious fixes. Don't overengineer
 - Challenge your own work before presenting it
 
-### 5. Skills usage
-
-- Use skills for any task that requires a capability
-- Load with `.claude/setting.json`
-- Invoke skills with natural language
-- Each skill is one independent capability
-
-## Core Principles
+### Core Principles
 
 - **Simplicity First**: Make every change as simple as possible. Impact minimal code
 - **No Laziness**: Find root causes. No temporary fixes. Senior developer standards
 
-## Project General Instructions
+### Project General Instructions
 
 - User Vertical Slices architect
-- .NET 10, Csharp 14, PostgreSQL, ASP.NET Core Identity (Identity.Api issues JWTs), Azure blob storage
-- Prefer records for immutable DTOs.
-- Keep controllers thin.
-- Business logic belongs in services.
 - Always use the latest versions of dependencies.
 - Minimize the amount of code generated.
-- Domain project entities: only a constructor is allowed to set property values. No public setters — use `init` (or private `set`) plus a constructor that takes the required fields, so an entity can never exist in an invalid state.
 
-## Test
-- Library: MSTest, Shouldly, Moq
-- Project has unit tests (*.UnitTests) and integration tests (*.IntegrationTests).
+### Test
 - Always create test cases for the generated code both positive and negative.
-- Use Shouldly for test assertions, not xUnit's Assert.
 - Structure every test using Arrange, Act, Assert (AAA), with explicit `// Arrange`, `// Act`, and `// Assert` comments in that order. Put setup under Arrange, the behavior being tested under Act, and outcome checks under Assert.
-
-## UI
-- use pnpm, angular 18, bulma css
