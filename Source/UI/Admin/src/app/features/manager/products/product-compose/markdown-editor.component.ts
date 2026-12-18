@@ -1,4 +1,4 @@
-import { AfterViewInit, Component, ElementRef, OnDestroy, forwardRef, inject, viewChild } from '@angular/core';
+import { AfterViewInit, ChangeDetectionStrategy, Component, ElementRef, OnDestroy, forwardRef, inject, viewChild } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
 import Editor from '@toast-ui/editor';
@@ -9,6 +9,7 @@ const STYLESHEET_ID = 'toastui-editor-css';
 @Component({
     selector: 'app-markdown-editor',
     standalone: true,
+    changeDetection: ChangeDetectionStrategy.OnPush,
     template: '<div #host></div>',
     providers: [{ provide: NG_VALUE_ACCESSOR, useExisting: forwardRef(() => MarkdownEditorComponent), multi: true }],
 })

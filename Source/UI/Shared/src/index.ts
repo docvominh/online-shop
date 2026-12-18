@@ -12,6 +12,7 @@ export * from './auth/jwt';
 export * from './account/form-utils';
 export * from './account/login/login.component';
 export * from './ui/price.pipe';
+export * from './ui/button-link.directive';
 export * from './ui/address-errors';
 export * from './address/address.models';
 export * from './address/country.service';

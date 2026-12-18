@@ -1,4 +1,4 @@
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
@@ -39,7 +39,8 @@ describe('ProductComposeComponent', () => {
         const fixture = TestBed.createComponent(ProductComposeComponent);
         fixture.detectChanges();
         http.expectOne('/api/manager/tags').flush([{ id: 't1', name: 'Battery' }]);
-        if (id) http.expectOne(`/api/manager/products/${id}`).flush(saved);
+        // A copy, so a test that edits the product can't change it for the next one.
+        if (id) http.expectOne(`/api/manager/products/${id}`).flush(structuredClone(saved));
         await fixture.whenStable();
         fixture.detectChanges();
         // The attachment panel loads an existing product's files.
@@ -69,6 +70,13 @@ describe('ProductComposeComponent', () => {
     const lookups = () => {
         http.expectOne('/api/manager/manufacturers').flush([{ id: 'm1', name: 'Apple' }]);
         http.expectOne('/api/manager/processors').flush([{ id: 'c1', name: 'Apple M1 (8-core)', manufacturer: 'Apple', architecture: 'Arm64' }]);
+    };
+    // The laptop box, as the admin ticks it; the change event is what refreshes the OnPush page.
+    const tickLaptop = (fixture: ComponentFixture<ProductComposeComponent>, checked: boolean) => {
+        const box = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('input[name="isLaptop"]')!;
+        box.checked = checked;
+        box.dispatchEvent(new Event('change'));
+        fixture.detectChanges();
     };
     afterEach(() => http.verify());
 
@@ -162,8 +170,7 @@ describe('ProductComposeComponent', () => {
         const { component, fixture } = await render(null);
         component.product = { ...saved, id: undefined };
 
-        component.setLaptop(true);
-        fixture.detectChanges();
+        tickLaptop(fixture, true);
         lookups();
         await fixture.whenStable();
         fixture.detectChanges();
@@ -179,11 +186,10 @@ describe('ProductComposeComponent', () => {
 
     it('saves a laptop as an ordinary product once the laptop box is unticked', async () => {
         const { component, fixture } = await render('p3');
-        component.setLaptop(true);
-        fixture.detectChanges();
+        tickLaptop(fixture, true);
         lookups();
 
-        component.setLaptop(false);
+        tickLaptop(fixture, false);
 
         const saving = component.save();
         const request = http.expectOne('/api/manager/products/p3');
@@ -194,8 +200,7 @@ describe('ProductComposeComponent', () => {
 
     it('parses comma-separated colours and toggles features', async () => {
         const { component, fixture } = await render(null);
-        component.setLaptop(true);
-        fixture.detectChanges();
+        tickLaptop(fixture, true);
         lookups();
         const section = fixture.debugElement.query(debug => debug.name === 'app-laptop-spec').componentInstance as LaptopSpecComponent;
 
@@ -210,9 +215,8 @@ describe('ProductComposeComponent', () => {
     });
 
     it('says so when the laptop choices cannot be loaded', async () => {
-        const { component, fixture } = await render(null);
-        component.setLaptop(true);
-        fixture.detectChanges();
+        const { fixture } = await render(null);
+        tickLaptop(fixture, true);
         http.expectOne('/api/manager/manufacturers').flush(null, { status: 500, statusText: 'Server error' });
         http.expectOne('/api/manager/processors').flush([]);
         await fixture.whenStable();
@@ -232,9 +236,8 @@ describe('ProductComposeComponent', () => {
     });
 
     it('offers the Dell and Lenovo product lines and the newer features in the laptop section', async () => {
-        const { component, fixture } = await render(null);
-        component.setLaptop(true);
-        fixture.detectChanges();
+        const { fixture } = await render(null);
+        tickLaptop(fixture, true);
         lookups();
         await fixture.whenStable();
         fixture.detectChanges();

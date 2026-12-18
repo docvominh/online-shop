@@ -22,6 +22,8 @@ services:
   rabbitmq:
     image: rabbitmq:4-management
     container_name: online-shop-rabbitmq
+    # RabbitMQ keeps its queues under a folder named after the host; a fixed name keeps them when the container is recreated.
+    hostname: rabbitmq
     restart: "no"
     ports:
       - '5672:5672'

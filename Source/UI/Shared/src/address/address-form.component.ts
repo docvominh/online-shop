@@ -1,4 +1,4 @@
-import { Component, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CountryOption, ShippingAddress } from './address.models';
 import { CountryService } from './country.service';
@@ -8,6 +8,7 @@ import { CountryService } from './country.service';
 @Component({
     selector: 'app-address-form',
     standalone: true,
+    changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [FormsModule],
     templateUrl: './address-form.component.html',
     styleUrl: './address-form.component.scss',

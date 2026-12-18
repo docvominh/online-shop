@@ -68,3 +68,15 @@
   suite's `afterEach` verifies, so it failed whenever it ran first (about one run in three).
 - **Rule:** keep pure-function tests out of suites whose `afterEach` needs setup they skip. After changing a spec file,
   run the suite two or three times, and read the failing test's name from a saved log, not a filtered stream.
+
+## Check what a container keeps before recreating it
+- **Mistake (2026-12-18):** RabbitMQ had started without its host ports (another project's container held them), so I
+  recreated it as I had Postgres. The compose service had no `hostname`, and RabbitMQ keeps its queues under a folder
+  named after the host, so the new container started with no queues. Inventory's outbox delivered its StockChanged
+  messages before Order.Api had reconnected and re-declared its queue, and RabbitMQ dropped the 22 meant for Order.
+- **Rule:** before recreating a stateful container, check where its state lives, not just that a volume is mounted
+  (RabbitMQ: node name = hostname; compose now sets `hostname: rabbitmq`). Recreate a broker only with every outbox and
+  queue empty, then confirm each API reconnected with a consumer on its queue, and compare every copy of the data
+  (inventory vs product_db and order_db) before calling it fixed.
+- Also: a container that started while its host port was taken runs with no port published. `docker restart` doesn't
+  fix it; `docker compose up -d --force-recreate --no-deps <service>` does.

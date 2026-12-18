@@ -1,4 +1,4 @@
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Title } from '@angular/platform-browser';
@@ -38,6 +38,8 @@ describe('ProductDetailComponent', () => {
         fixture.detectChanges();
         return { fixture, component: fixture.componentInstance, element: fixture.nativeElement as HTMLElement };
     }
+    // A test may move to another product; start each one on the busbar.
+    beforeEach(() => params.next(convertToParamMap({ url: 'busbar' })));
     afterEach(() => {
         http.verify();
         localStorage.removeItem(CART_STORAGE_KEY);
@@ -66,7 +68,7 @@ describe('ProductDetailComponent', () => {
     it('rejects an invalid quantity without touching the cart', async () => {
         const { component, fixture, element } = await render();
         for (const quantity of [0, 1001, 2.5]) {
-            component.quantity = quantity;
+            component.quantity.set(quantity);
             component.addToCart();
         }
         fixture.detectChanges();
@@ -77,10 +79,10 @@ describe('ProductDetailComponent', () => {
     it('keeps the stepper within 0 and what is available', async () => {
         const { component } = await render();
         component.step(-5);
-        expect(component.quantity).toBe(0);
-        component.quantity = 5;
+        expect(component.quantity()).toBe(0);
+        component.quantity.set(5);
         component.step(1);
-        expect(component.quantity).toBe(5);
+        expect(component.quantity()).toBe(5);
     });
 
     it('shows the stock and disables add to cart when out of stock', async () => {
@@ -106,7 +108,7 @@ describe('ProductDetailComponent', () => {
     it('rejects more than is available, counting what is already in the cart', async () => {
         localStorage.setItem(CART_STORAGE_KEY, JSON.stringify([{ id: 'p3', quantity: 3 }]));
         const { component, fixture, element } = await render();
-        component.quantity = 3;
+        component.quantity.set(3);
         component.addToCart();
         fixture.detectChanges();
         expect(TestBed.inject(CartService).items()).toEqual([{ id: 'p3', quantity: 3 }]);
@@ -196,5 +198,47 @@ describe('ProductDetailComponent', () => {
         const { element } = await render();
         expect(element.querySelector('.specifications')).toBeNull();
         expect(element.querySelector('.image-credit')).toBeNull();
+    });
+
+    describe('quantity box', () => {
+        async function typeQuantity(fixture: ComponentFixture<ProductDetailComponent>, value: string) {
+            const input = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('.quantity input')!;
+            input.value = value;
+            input.dispatchEvent(new Event('input'));
+            fixture.detectChanges();
+            await fixture.whenStable();
+            return input;
+        }
+
+        it('starts again at 1 on the next product', async () => {
+            // Arrange
+            const { fixture } = await render();
+            await typeQuantity(fixture, '4');
+
+            // Act
+            params.next(convertToParamMap({ url: 'fuse-box' }));
+            http.expectOne('/api/products/fuse-box').flush({ ...product, id: 'p4', friendlyUrl: 'fuse-box', name: 'Fuse box' });
+            await fixture.whenStable();
+            fixture.detectChanges();
+            await fixture.whenStable();
+
+            // Assert
+            const input = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('.quantity input')!;
+            expect(input.value).toBe('1');
+        });
+
+        it('refuses a typed quantity above what is available', async () => {
+            // Arrange
+            const { fixture, element } = await render();
+            await typeQuantity(fixture, '9');
+
+            // Act
+            element.querySelector<HTMLButtonElement>('.add-to-cart')!.click();
+            fixture.detectChanges();
+
+            // Assert
+            expect(TestBed.inject(CartService).items()).toEqual([]);
+            expect(element.querySelector('.help.is-danger')?.textContent).toContain('Only 5 more available');
+        });
     });
 });

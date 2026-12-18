@@ -90,8 +90,8 @@ public sealed record LaptopSpecView(
 
 public interface ICatalogService
 {
-    // Published products, newest first. Search matches every word in the name or short description (case-insensitive);
-    // tag is a tag name, the slug of a category page.
+    // Published products: in stock first, then newest first. Search matches every word in the name or short description
+    // (case-insensitive); tag is a tag name, the slug of a category page.
     public Task<List<ProductSummary>> SearchAsync(string? search, string? tag, CancellationToken cancellationToken);
 
     // Null when the product does not exist, or is not published and includeDrafts is false.
@@ -119,8 +119,10 @@ public sealed class CatalogService(ProductDbContext db) : ICatalogService
             query = query.Where(p => p.Tags.Any(t => t.Name == tag));
         }
 
+        // In stock first, before the limit, so out-of-stock products can't push buyable ones off the page.
         return await query
-            .OrderByDescending(p => p.PublishedOn)
+            .OrderByDescending(p => db.Stocks.Any(s => s.ProductId == p.Id && s.Available > 0))
+            .ThenByDescending(p => p.PublishedOn)
             .Take(SearchLimit)
             .Select(p => new ProductSummary(
                     p.Id,

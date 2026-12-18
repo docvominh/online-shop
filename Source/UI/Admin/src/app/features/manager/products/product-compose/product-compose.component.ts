@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { ManagedFile, ManagedTag, ProductForm, ProductSize } from '../../manager.models';
@@ -14,6 +14,7 @@ const LIST_URL = '/products';
 @Component({
     selector: 'app-product-compose',
     standalone: true,
+    changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [FormsModule, TagPickerComponent, MarkdownEditorComponent, AttachmentsComponent, LaptopSpecComponent],
     templateUrl: './product-compose.component.html',
     styleUrls: ['./product-compose.component.scss'],

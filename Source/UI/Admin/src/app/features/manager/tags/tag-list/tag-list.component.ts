@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ManagedTag, SaveTagRequest } from '../../manager.models';
 import { ManagerService } from '../../manager.service';
@@ -9,6 +9,7 @@ import { addressErrors } from '@shop/shared';
 @Component({
     selector: 'app-tag-list',
     standalone: true,
+    changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [FormsModule, TableControlsComponent],
     templateUrl: './tag-list.component.html',
 })

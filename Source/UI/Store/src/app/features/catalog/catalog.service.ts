@@ -9,7 +9,7 @@ import { LaptopPage, ProductDetail, ProductSummary } from './catalog.models';
 export class CatalogService {
     private readonly http = inject(HttpClient);
 
-    // Published products, newest first. A category is a tag: its slug is the tag name.
+    // Published products, in stock first, then newest. A category is a tag: its slug is the tag name.
     products(filter: { search?: string; tag?: string } = {}): Promise<ProductSummary[]> {
         return firstValueFrom(this.http.get<ProductSummary[]>('/api/products', { params: filter }));
     }

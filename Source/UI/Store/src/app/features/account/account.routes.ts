@@ -10,10 +10,11 @@ export default [
     {
         path: 'login',
         component: LoginComponent,
+        title: 'Sign in',
         data: { loginLinks: { forgotPasswordUrl: '/forgot-password', registerUrl: '/register' } satisfies LoginLinks },
     },
-    { path: 'register', component: RegisterComponent },
-    { path: 'confirm-email', component: ConfirmEmailComponent },
-    { path: 'forgot-password', component: ForgotPasswordComponent },
-    { path: 'reset-password', component: ResetPasswordComponent },
+    { path: 'register', component: RegisterComponent, title: 'Create account' },
+    { path: 'confirm-email', component: ConfirmEmailComponent, title: 'Confirm email' },
+    { path: 'forgot-password', component: ForgotPasswordComponent, title: 'Forgot password' },
+    { path: 'reset-password', component: ResetPasswordComponent, title: 'Reset password' },
 ] satisfies Routes;

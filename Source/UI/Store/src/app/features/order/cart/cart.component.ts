@@ -1,4 +1,4 @@
-import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { CartItem, CartService, MAX_QUANTITY } from '../../../core/cart.service';
@@ -10,6 +10,7 @@ import { OrderService } from '../order.service';
 @Component({
     selector: 'app-cart',
     standalone: true,
+    changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [FormsModule, RouterLink, PricePipe, OrderTotalsComponent, AddressFormComponent],
     templateUrl: './cart.component.html',
     styleUrl: './cart.component.scss',

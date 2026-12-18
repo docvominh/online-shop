@@ -56,7 +56,9 @@
                         ><i class="fa-regular fa-eye"></i
                     ></a>
                     <a [routerLink]="['/orders', order.orderNumber]" title="Edit"><i class="fa-regular fa-pen-to-square"></i></a>
-                    <a title="Delete" (click)="askDelete(order)"><i class="fa-regular fa-trash-can"></i></a>
+                    <a title="Delete" appButtonLink [attr.aria-label]="'Delete order ' + order.orderNumber" (click)="askDelete(order)"
+                        ><i class="fa-regular fa-trash-can" aria-hidden="true"></i
+                    ></a>
                 </td>
             </tr>
         } @empty {

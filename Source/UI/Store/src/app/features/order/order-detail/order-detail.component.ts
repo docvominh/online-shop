@@ -1,4 +1,4 @@
-import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { BUSINESS, PricePipe, trackingUrl } from '@shop/shared';
@@ -28,6 +28,7 @@ export const CARD_BRANDS = [
 @Component({
     selector: 'app-order-detail',
     standalone: true,
+    changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [RouterLink, PricePipe, OrderLinesComponent, OrderTotalsComponent],
     templateUrl: './order-detail.component.html',
 })

@@ -1,10 +1,11 @@
-import { Component, computed, input, model } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, model } from '@angular/core';
 import { ManagedTag } from '../../manager.models';
 
 // Click a tag under "All Tag" to select it; × removes it again.
 @Component({
     selector: 'app-tag-picker',
     standalone: true,
+    changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
         <div class="field">
             <label class="label">All Tag</label>

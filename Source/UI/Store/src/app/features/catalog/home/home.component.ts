@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { BUSINESS } from '@shop/shared';
 import { CatalogService } from '../catalog.service';
@@ -6,10 +6,12 @@ import { HomeCategory, ProductSummary } from '../catalog.models';
 import { CategorySectionComponent } from '../category-section/category-section.component';
 import { CATEGORIES } from '../../../shared/categories';
 
-// Until Product.Api has a home endpoint (best sellers per category), the home page shows the newest products.
+// Until Product.Api has a home endpoint (best sellers per category), the home page shows products in stock first, then
+// the newest.
 @Component({
     selector: 'app-home',
     standalone: true,
+    changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [RouterLink, CategorySectionComponent],
     templateUrl: './home.component.html',
     styleUrl: './home.component.scss',

@@ -107,4 +107,34 @@ describe('NavbarComponent', () => {
         fixture.componentInstance.url.set('/product/busbar?q=x');
         expect(fixture.componentInstance.searchText()).toBe('');
     });
+
+    it('lets keyboard users open the user menu and log out', () => {
+        // Arrange
+        const { fixture, element, auth } = render({ name: 'Minh Pham', roles: [] });
+        const userMenu = Array.from(element.querySelectorAll<HTMLElement>('a[role="button"]')).find(a => a.textContent!.trim() === 'Minh Pham')!;
+        const enter = () => new KeyboardEvent('keydown', { key: 'Enter', cancelable: true });
+
+        // Act
+        userMenu.dispatchEvent(enter());
+        fixture.detectChanges();
+        const logout = Array.from(element.querySelectorAll<HTMLElement>('a[role="button"]')).find(a => a.textContent!.trim() === 'Log out')!;
+        logout.dispatchEvent(enter());
+
+        // Assert
+        expect(userMenu.tabIndex).toBe(0);
+        expect(userMenu.getAttribute('aria-expanded')).toBe('true');
+        expect(logout.tabIndex).toBe(0);
+        expect(auth.logout).toHaveBeenCalledTimes(1);
+    });
+
+    it('reports a closed product menu to screen readers', () => {
+        // Arrange
+        const { element } = render();
+
+        // Act
+        const product = Array.from(element.querySelectorAll<HTMLElement>('a[role="button"]')).find(a => a.textContent!.trim() === 'Product');
+
+        // Assert
+        expect(product?.getAttribute('aria-expanded')).toBe('false');
+    });
 });

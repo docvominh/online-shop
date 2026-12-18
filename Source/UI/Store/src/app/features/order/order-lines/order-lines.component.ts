@@ -1,4 +1,4 @@
-import { Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { PricePipe } from '@shop/shared';
 import { CartLine } from '../order.models';
@@ -7,6 +7,7 @@ import { CartLine } from '../order.models';
 @Component({
     selector: 'app-order-lines',
     standalone: true,
+    changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [RouterLink, PricePipe],
     templateUrl: './order-lines.component.html',
     styleUrl: './order-lines.component.scss',

@@ -1,11 +1,12 @@
-import { Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { Router, RouterLink, RouterOutlet } from '@angular/router';
-import { AuthService, LoadingService } from '@shop/shared';
+import { AuthService, ButtonLinkDirective, LoadingService } from '@shop/shared';
 
 @Component({
     selector: 'app-root',
     standalone: true,
-    imports: [RouterOutlet, RouterLink],
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [RouterOutlet, RouterLink, ButtonLinkDirective],
     template: `
         <nav class="navbar is-dark" aria-label="main navigation">
             <div class="navbar-brand">
@@ -14,7 +15,7 @@ import { AuthService, LoadingService } from '@shop/shared';
             @if (auth.user(); as user) {
                 <div class="navbar-end is-flex">
                     <span class="navbar-item">{{ user.name || user.email }}</span>
-                    <a class="navbar-item" (click)="logout()">
+                    <a class="navbar-item" appButtonLink (click)="logout()">
                         <i class="fa-solid fa-arrow-right-from-bracket mr-2"></i>
                         <span>Sign out</span>
                     </a>

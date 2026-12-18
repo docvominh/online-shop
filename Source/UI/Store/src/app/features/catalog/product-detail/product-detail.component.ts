@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -14,6 +14,7 @@ import { CatalogService } from '../catalog.service';
 @Component({
     selector: 'app-product-detail',
     standalone: true,
+    changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [FormsModule, RouterLink, PricePipe, DatePipe],
     templateUrl: './product-detail.component.html',
     styleUrl: './product-detail.component.scss',
@@ -34,7 +35,8 @@ export class ProductDetailComponent {
         const inCart = this.cart.items().find(item => item.id === product.id)?.quantity ?? 0;
         return Math.max(0, Math.min(MAX_QUANTITY, product.available - inCart));
     });
-    quantity = 1;
+    // The quantity box; empty is null.
+    readonly quantity = signal<number | null>(1);
     readonly lineNames = LINE_NAMES;
     readonly architectureNames = ARCHITECTURE_NAMES;
     readonly formatSize = formatSize;
@@ -50,7 +52,7 @@ export class ProductDetailComponent {
         this.product.set(null);
         this.error.set('');
         this.message.set(null);
-        this.quantity = 1;
+        this.quantity.set(1);
         try {
             const product = await this.catalog.product(url);
             this.product.set(product);
@@ -61,12 +63,12 @@ export class ProductDetailComponent {
     }
 
     step(delta: number): void {
-        this.quantity = Math.min(this.maxAddable(), Math.max(0, (Math.trunc(Number(this.quantity)) || 0) + delta));
+        this.quantity.set(Math.min(this.maxAddable(), Math.max(0, (Math.trunc(Number(this.quantity())) || 0) + delta)));
     }
 
     addToCart(): void {
         if (!this.canBuy() || this.maxAddable() === 0) return;
-        const quantity = Number(this.quantity);
+        const quantity = Number(this.quantity());
         if (!Number.isInteger(quantity) || quantity <= 0 || quantity > MAX_QUANTITY) {
             this.message.set({ type: 'danger', text: `Quantity must be between 1 and ${MAX_QUANTITY}.` });
             return;

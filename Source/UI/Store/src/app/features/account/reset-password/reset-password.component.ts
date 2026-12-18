@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { AuthService, errorMessage } from '@shop/shared';
@@ -6,6 +6,7 @@ import { AuthService, errorMessage } from '@shop/shared';
 @Component({
     selector: 'app-reset-password',
     standalone: true,
+    changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [FormsModule, RouterLink],
     templateUrl: './reset-password.component.html',
 })

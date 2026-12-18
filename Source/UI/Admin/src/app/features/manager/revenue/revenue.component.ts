@@ -1,4 +1,4 @@
-import { AfterViewInit, Component, ElementRef, OnDestroy, computed, inject, signal, viewChild } from '@angular/core';
+import { AfterViewInit, ChangeDetectionStrategy, Component, ElementRef, OnDestroy, computed, inject, signal, viewChild } from '@angular/core';
 import { CurrencyPipe } from '@angular/common';
 import { BarController, BarElement, CategoryScale, Chart, LinearScale, Tooltip } from 'chart.js';
 import { ManagerService } from '../manager.service';
@@ -12,6 +12,7 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 @Component({
     selector: 'app-revenue',
     standalone: true,
+    changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
         <div class="level">
             <h1 class="title is-4 level-left mb-0">Revenue</h1>
@@ -42,6 +43,7 @@ export class RevenueComponent implements AfterViewInit, OnDestroy {
     readonly revenue = signal<number[]>([]);
     readonly total = computed(() => this.revenue().reduce((sum, month) => sum + month, 0));
     readonly error = signal('');
+    private request = 0;
 
     ngAfterViewInit(): void {
         this.chart = new Chart(this.canvas().nativeElement, {
@@ -57,11 +59,16 @@ export class RevenueComponent implements AfterViewInit, OnDestroy {
     }
 
     async load(year: number): Promise<void> {
+        const request = ++this.request;
         this.year.set(year);
         this.error.set('');
         try {
-            this.revenue.set(await this.manager.revenue(year));
+            const revenue = await this.manager.revenue(year);
+            // A slower answer for a year selected before this one.
+            if (request !== this.request) return;
+            this.revenue.set(revenue);
         } catch {
+            if (request !== this.request) return;
             this.revenue.set([]);
             this.error.set('Unable to load revenue.');
         }

@@ -1,4 +1,4 @@
-import { Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { HomeCategory } from '../catalog.models';
 import { ProductCardComponent } from '../product-card/product-card.component';
@@ -7,6 +7,7 @@ import { ProductCardComponent } from '../product-card/product-card.component';
 @Component({
     selector: 'app-category-section',
     standalone: true,
+    changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [RouterLink, ProductCardComponent],
     templateUrl: './category-section.component.html',
     styleUrl: './category-section.component.scss',

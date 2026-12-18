@@ -1,4 +1,4 @@
-import { Component, OnInit, computed, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, output, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { AttachmentComponent, AttachmentFile } from '@pdminh/ui-kit';
 import { errorMessage } from '@shop/shared';
@@ -10,6 +10,7 @@ import { ManagerService } from '../../manager.service';
 @Component({
     selector: 'app-attachments',
     standalone: true,
+    changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [AttachmentComponent],
     template: `
         <ui-attachment

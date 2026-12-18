@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
@@ -17,6 +17,7 @@ export const markPaidPolling = { intervalMs: 1000, attempts: 5 };
 @Component({
     selector: 'app-order-edit',
     standalone: true,
+    changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [DatePipe, FormsModule, RouterLink, AddressFormComponent, PricePipe],
     templateUrl: './order-edit.component.html',
 })
@@ -28,8 +29,8 @@ export class OrderEditComponent {
     readonly trackingUrl = trackingUrl;
     readonly order = signal<ManagedOrder | null>(null);
     // Edited copies; the order itself only changes from the server's answers.
-    address: ShippingAddress | null = null;
-    trackingNumber = '';
+    readonly address = signal<ShippingAddress | null>(null);
+    readonly trackingNumber = signal('');
     readonly saving = signal(false);
     readonly error = signal('');
     readonly message = signal('');
@@ -44,19 +45,22 @@ export class OrderEditComponent {
     readonly canComplete = computed(() => this.order()?.status === 'Shipped');
     // The parcel has left with this address.
     readonly addressLocked = computed(() => !!this.order()?.shippedOn);
+    // Stops Mark as paid's polling once the admin leaves the page.
+    private destroyed = false;
 
     constructor() {
+        inject(DestroyRef).onDestroy(() => (this.destroyed = true));
         this.load();
     }
 
     saveAddress(): Promise<void> {
-        return this.run(() => this.manager.changeAddress(this.orderNumber, this.address!), 'Address saved.');
+        return this.run(() => this.manager.changeAddress(this.orderNumber, this.address()!), 'Address saved.');
     }
 
     ship(): Promise<void> {
         const first = this.order()?.status === 'Paid';
         return this.run(
-            () => this.manager.shipOrder(this.orderNumber, this.trackingNumber.trim()),
+            () => this.manager.shipOrder(this.orderNumber, this.trackingNumber().trim()),
             first ? 'Marked shipped. The customer has been emailed the tracking number.' : 'Tracking number updated.',
         );
     }
@@ -70,6 +74,7 @@ export class OrderEditComponent {
             let order = await this.manager.markPaid(this.orderNumber);
             for (let i = 0; i < markPaidPolling.attempts && order.status === 'AwaitingPayment'; i++) {
                 await new Promise(resolve => setTimeout(resolve, markPaidPolling.intervalMs));
+                if (this.destroyed) return;
                 order = await this.manager.order(this.orderNumber);
             }
             this.show(order);
@@ -120,8 +125,8 @@ export class OrderEditComponent {
 
     private show(order: ManagedOrder): void {
         this.order.set(order);
-        this.address = { ...order.customer };
-        this.trackingNumber = order.trackingNumber ?? '';
+        this.address.set({ ...order.customer });
+        this.trackingNumber.set(order.trackingNumber ?? '');
     }
 }
 

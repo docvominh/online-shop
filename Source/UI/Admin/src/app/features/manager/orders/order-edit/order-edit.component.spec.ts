@@ -1,4 +1,4 @@
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
@@ -8,6 +8,7 @@ import { ManagedOrder, OrderStatus } from '../../manager.models';
 
 describe('OrderEditComponent', () => {
     let http: HttpTestingController;
+    let fixture: ComponentFixture<OrderEditComponent>;
     const managed = (status: OrderStatus, changes: Partial<ManagedOrder> = {}): ManagedOrder => ({
         orderNumber: 1042,
         orderId: 'o1',
@@ -37,7 +38,7 @@ describe('OrderEditComponent', () => {
             ],
         });
         http = TestBed.inject(HttpTestingController);
-        const fixture = TestBed.createComponent(OrderEditComponent);
+        fixture = TestBed.createComponent(OrderEditComponent);
         http.expectOne('/api/manager/orders/1042').flush(order);
         await fixture.whenStable();
         return fixture.componentInstance;
@@ -107,6 +108,22 @@ describe('OrderEditComponent', () => {
             expect(component.message()).toContain('Refresh the page in a moment');
         });
 
+        it('stops waiting for Paid once the page is left', async () => {
+            // Arrange
+            const component = await render(managed('AwaitingPayment'));
+            const marking = component.markPaid();
+            http.expectOne('/api/manager/orders/1042/mark-paid').flush(managed('AwaitingPayment'));
+
+            // Act
+            fixture.destroy();
+            await marking;
+            await new Promise(resolve => setTimeout(resolve));
+
+            // Assert
+            expect(http.match('/api/manager/orders/1042').length).toBe(0);
+            expect(component.message()).toBe('');
+        });
+
         it('shows why the order could not be marked paid', async () => {
             const component = await render(managed('AwaitingPayment'));
 
@@ -127,7 +144,7 @@ describe('OrderEditComponent', () => {
         expect(component.canShip()).toBeTrue();
         expect(component.canComplete()).toBeFalse();
         expect(component.addressLocked()).toBeFalse();
-        expect(component.address).toEqual(managed('Paid').customer);
+        expect(component.address()).toEqual(managed('Paid').customer);
     });
 
     it('does not allow shipping an order that is not paid', async () => {
@@ -137,7 +154,7 @@ describe('OrderEditComponent', () => {
 
     it('ships with the trimmed tracking number and shows the updated order', async () => {
         const component = await render(managed('Paid'));
-        component.trackingNumber = ' 33ABC ';
+        component.trackingNumber.set(' 33ABC ');
 
         const shipping = component.ship();
         const request = http.expectOne('/api/manager/orders/1042/ship');
@@ -149,6 +166,51 @@ describe('OrderEditComponent', () => {
         expect(component.message()).toContain('The customer has been emailed');
         expect(component.canComplete()).toBeTrue();
         expect(component.addressLocked()).toBeTrue();
+    });
+
+    describe('tracking number box', () => {
+        async function renderPaid() {
+            const component = await render(managed('Paid'));
+            fixture.detectChanges();
+            await fixture.whenStable();
+            const input = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('#trackingNumber')!;
+            input.value = ' 33abc ';
+            input.dispatchEvent(new Event('input'));
+            return { component, input };
+        }
+        async function refresh() {
+            fixture.detectChanges();
+            await fixture.whenStable();
+        }
+
+        it("shows the server's tracking number after shipping", async () => {
+            // Arrange
+            const { component, input } = await renderPaid();
+
+            // Act
+            const shipping = component.ship();
+            http.expectOne('/api/manager/orders/1042/ship').flush(managed('Shipped', { trackingNumber: '33ABC', shippedOn: '2026-11-22T00:00:00Z' }));
+            await shipping;
+            await refresh();
+
+            // Assert
+            expect(input.value).toBe('33ABC');
+        });
+
+        it('keeps what the admin typed when shipping is refused', async () => {
+            // Arrange
+            const { component, input } = await renderPaid();
+
+            // Act
+            const shipping = component.ship();
+            http.expectOne('/api/manager/orders/1042/ship').flush({ detail: 'Only a paid order can be shipped.' }, { status: 409, statusText: 'Conflict' });
+            await shipping;
+            await refresh();
+
+            // Assert
+            expect(component.trackingNumber()).toBe(' 33abc ');
+            expect(input.value).toBe(' 33abc ');
+        });
     });
 
     it('marks a shipped order done', async () => {
@@ -164,7 +226,7 @@ describe('OrderEditComponent', () => {
 
     it('shows the reason when the status does not allow the change', async () => {
         const component = await render(managed('Paid'));
-        component.trackingNumber = '33ABC';
+        component.trackingNumber.set('33ABC');
 
         const shipping = component.ship();
         http.expectOne('/api/manager/orders/1042/ship').flush({ detail: 'Only a paid order can be shipped.' }, { status: 409, statusText: 'Conflict' });
@@ -176,7 +238,7 @@ describe('OrderEditComponent', () => {
 
     it('saves the address and shows field errors from the server', async () => {
         const component = await render(managed('Paid'));
-        component.address!.postCode = 'abc';
+        component.address()!.postCode = 'abc';
 
         const saving = component.saveAddress();
         const request = http.expectOne('/api/manager/orders/1042/address');

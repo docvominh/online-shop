@@ -42,6 +42,43 @@ describe('RevenueComponent', () => {
         expect(component.total()).toBe(120);
     });
 
+    it('keeps the selected year when an earlier selection answers last', async () => {
+        // Arrange
+        const component = await render();
+        const first = component.load(FIRST_REPORT_YEAR);
+        const second = component.load(thisYear);
+        const firstRequest = expectYear(FIRST_REPORT_YEAR);
+        const secondRequest = expectYear(thisYear);
+
+        // Act
+        secondRequest.flush(new Array(12).fill(1));
+        await second;
+        firstRequest.flush(new Array(12).fill(10));
+        await first;
+
+        // Assert
+        expect(component.year()).toBe(thisYear);
+        expect(component.total()).toBe(12);
+    });
+
+    it('ignores a failure for a year that is no longer selected', async () => {
+        // Arrange
+        const component = await render();
+        const first = component.load(FIRST_REPORT_YEAR);
+        const second = component.load(thisYear);
+        const firstRequest = expectYear(FIRST_REPORT_YEAR);
+        expectYear(thisYear).flush(new Array(12).fill(1));
+        await second;
+
+        // Act
+        firstRequest.flush(null, { status: 500, statusText: 'Server Error' });
+        await first;
+
+        // Assert
+        expect(component.error()).toBe('');
+        expect(component.total()).toBe(12);
+    });
+
     it('says when the revenue can not be loaded', async () => {
         const component = await render();
 

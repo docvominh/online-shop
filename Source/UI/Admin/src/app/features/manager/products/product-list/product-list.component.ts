@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { ManagedProduct } from '../../manager.models';
@@ -11,6 +11,7 @@ import { environment } from '../../../../../environments/environment';
 @Component({
     selector: 'app-product-list',
     standalone: true,
+    changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [DatePipe, RouterLink, PricePipe, TableControlsComponent],
     templateUrl: './product-list.component.html',
 })

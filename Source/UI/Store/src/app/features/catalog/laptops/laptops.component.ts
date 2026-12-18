@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Title } from '@angular/platform-browser';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Params, Router, RouterLink } from '@angular/router';
@@ -15,6 +15,7 @@ type ListFilter = 'makers' | 'lines' | 'chipMakers' | 'architectures' | 'feature
 @Component({
     selector: 'app-laptops',
     standalone: true,
+    changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [RouterLink, ProductCardComponent],
     templateUrl: './laptops.component.html',
     styleUrl: './laptops.component.scss',

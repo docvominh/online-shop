@@ -32,7 +32,7 @@ public sealed class CatalogServiceTests
     }
 
     [TestMethod]
-    public async Task SearchAsync_ShouldListPublishedProducts_NewestFirst()
+    public async Task SearchAsync_ShouldListPublishedProducts_InStockFirstThenNewest()
     {
         // Arrange
         string? search = null;
@@ -41,8 +41,59 @@ public sealed class CatalogServiceTests
         var products = await sut.SearchAsync(search, null, CancellationToken.None);
 
         // Assert
-        products.Select(p => p.FriendlyUrl).ShouldBe(["crimping-tool", "fuse-box-6", "fuse-box-12"]);
+        products.Select(p => p.FriendlyUrl).ShouldBe(["fuse-box-12", "crimping-tool", "fuse-box-6"]);
     }
+
+    [TestMethod]
+    public async Task SearchAsync_ShouldListProductsInStock_NewestFirst()
+    {
+        // Arrange
+        db.Stocks.Add(new ProductStock(ProductId("fuse-box-6"), 2, Now));
+        await db.SaveChangesAsync();
+
+        // Act
+        var products = await sut.SearchAsync(null, null, CancellationToken.None);
+
+        // Assert
+        products.Select(p => p.FriendlyUrl).ShouldBe(["fuse-box-6", "fuse-box-12", "crimping-tool"]);
+    }
+
+    [TestMethod]
+    public async Task SearchAsync_ShouldNotCountZeroAvailableAsInStock()
+    {
+        // Arrange
+        db.Stocks.Add(new ProductStock(ProductId("crimping-tool"), 0, Now));
+        await db.SaveChangesAsync();
+
+        // Act
+        var products = await sut.SearchAsync(null, null, CancellationToken.None);
+
+        // Assert
+        products.Select(p => p.FriendlyUrl).ShouldBe(["fuse-box-12", "crimping-tool", "fuse-box-6"]);
+        products.Single(p => p.FriendlyUrl == "crimping-tool").Available.ShouldBe(0);
+    }
+
+    [TestMethod]
+    public async Task SearchAsync_ShouldKeepAnOlderProductInStock_WhenNewerOnesFillTheLimit()
+    {
+        // Arrange
+        for (var i = 0; i < 60; i++)
+        {
+            db.Products.Add(new Api.Domain.Product(Guid.NewGuid(), Details($"Busbar {i}", $"busbar-{i}"), [tool], "admin", Now.AddDays(10 + i)));
+        }
+
+        await db.SaveChangesAsync();
+
+        // Act
+        var products = await sut.SearchAsync(null, null, CancellationToken.None);
+
+        // Assert
+        products.Count.ShouldBe(48);
+        products[0].FriendlyUrl.ShouldBe("fuse-box-12");
+        products.ShouldNotContain(p => p.FriendlyUrl == "crimping-tool");
+    }
+
+    private Guid ProductId(string url) => db.Products.Local.Single(p => p.FriendlyUrl == url).Id;
 
     [TestMethod]
     public async Task SearchAsync_ShouldMatchEveryWord_InNameOrShortDescription()
@@ -166,7 +217,7 @@ public sealed class CatalogServiceTests
         var products = await sut.SearchAsync(search, null, CancellationToken.None);
 
         // Assert
-        products.Select(p => (p.FriendlyUrl, p.Available)).ShouldBe([("fuse-box-6", 0), ("fuse-box-12", 4)]);
+        products.Select(p => (p.FriendlyUrl, p.Available)).ShouldBe([("fuse-box-12", 4), ("fuse-box-6", 0)]);
     }
 
     [TestMethod]

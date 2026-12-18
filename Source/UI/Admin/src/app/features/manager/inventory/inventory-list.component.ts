@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { addressErrors } from '@shop/shared';
@@ -20,6 +20,7 @@ export interface InventoryRow {
 @Component({
     selector: 'app-inventory-list',
     standalone: true,
+    changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [FormsModule, TableControlsComponent],
     templateUrl: './inventory-list.component.html',
 })

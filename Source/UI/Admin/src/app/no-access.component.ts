@@ -1,9 +1,10 @@
-import { Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component } from '@angular/core';
 
 // Where adminGuard sends a signed-in user without the Admin role; the navbar's Sign out lets them switch accounts.
 @Component({
     selector: 'app-no-access',
     standalone: true,
+    changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
         <section class="section">
             <div class="container">

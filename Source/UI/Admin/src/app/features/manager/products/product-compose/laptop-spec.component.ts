@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, inject, input, signal } from '@angular/core';
 import { ControlContainer, FormsModule, NgForm } from '@angular/forms';
 import { LaptopFeature, LaptopSpecForm, ManufacturerOption, ProcessorOption, ProductLine } from '../../manager.models';
 import { ManagerService } from '../../manager.service';
@@ -101,6 +101,7 @@ export function newLaptopSpec(): LaptopSpecForm {
 @Component({
     selector: 'app-laptop-spec',
     standalone: true,
+    changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [FormsModule],
     viewProviders: [{ provide: ControlContainer, useExisting: NgForm }],
     template: `

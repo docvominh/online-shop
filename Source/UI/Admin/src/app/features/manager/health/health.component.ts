@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { HealthReport } from '../manager.models';
 import { ManagerService } from '../manager.service';
@@ -26,6 +26,7 @@ const TAGS: Record<string, string> = { Healthy: 'is-success', Degraded: 'is-warn
 @Component({
     selector: 'app-health',
     standalone: true,
+    changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [DatePipe],
     template: `
         <div class="level">

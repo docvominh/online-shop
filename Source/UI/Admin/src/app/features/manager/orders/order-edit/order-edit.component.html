@@ -75,7 +75,7 @@
                                 type="submit"
                                 class="button is-success"
                                 [class.is-loading]="saving()"
-                                [disabled]="saving() || !trackingNumber.trim() || trackingNumber.trim() === order.trackingNumber"
+                                [disabled]="saving() || !trackingNumber().trim() || trackingNumber().trim() === order.trackingNumber"
                             >
                                 {{ order.status === 'Paid' ? 'Mark shipped' : 'Update tracking' }}
                             </button>
@@ -98,7 +98,7 @@
                     @if (addressLocked()) {
                         <p class="notification is-light">The order has shipped, so the address can't be changed.</p>
                     }
-                    @if (address) {
+                    @if (address(); as address) {
                         <fieldset [disabled]="addressLocked()">
                             <app-address-form [address]="address" [errors]="fieldErrors()" />
                         </fieldset>

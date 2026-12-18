@@ -1,7 +1,7 @@
-import { Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
-import { PricePipe } from '@shop/shared';
+import { ButtonLinkDirective, PricePipe } from '@shop/shared';
 import { environment } from '../../../../../environments/environment';
 import { ManagedOrderSummary } from '../../manager.models';
 import { ManagerService } from '../../manager.service';
@@ -10,7 +10,8 @@ import { statusClass } from '../order-status';
 @Component({
     selector: 'app-order-list',
     standalone: true,
-    imports: [DatePipe, RouterLink, PricePipe],
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [DatePipe, RouterLink, PricePipe, ButtonLinkDirective],
     templateUrl: './order-list.component.html',
 })
 export class OrderListComponent {

@@ -1,9 +1,9 @@
-import { Component, ElementRef, HostListener, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, HostListener, computed, inject, signal } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink } from '@angular/router';
 import { filter } from 'rxjs';
-import { AuthService, BUSINESS } from '@shop/shared';
+import { AuthService, BUSINESS, ButtonLinkDirective } from '@shop/shared';
 import { environment } from '../../../../environments/environment';
 import { CATEGORIES } from '../../../shared/categories';
 import { CartService } from '../../cart.service';
@@ -11,7 +11,8 @@ import { CartService } from '../../cart.service';
 @Component({
     selector: 'app-navbar',
     standalone: true,
-    imports: [RouterLink, NgTemplateOutlet],
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [RouterLink, NgTemplateOutlet, ButtonLinkDirective],
     templateUrl: './navbar.component.html',
     styleUrl: './navbar.component.scss',
 })

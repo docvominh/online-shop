@@ -57,4 +57,65 @@ describe('LoginComponent', () => {
         const component = render(null);
         expect(component.links).toEqual({ forgotPasswordUrl: '/forgot-password' });
     });
+
+    // With OnPush the button only follows the form when Angular marks the page for check.
+    describe('sign in button', () => {
+        async function renderForm() {
+            TestBed.configureTestingModule({
+                imports: [LoginComponent],
+                providers: [
+                    provideRouter([]),
+                    { provide: AuthService, useValue: { login: jasmine.createSpy('login').and.resolveTo() } },
+                    { provide: ActivatedRoute, useValue: { snapshot: { data: {}, queryParamMap: convertToParamMap({}) } } },
+                ],
+            });
+            const fixture = TestBed.createComponent(LoginComponent);
+            fixture.detectChanges();
+            await fixture.whenStable();
+            fixture.detectChanges();
+            const element = fixture.nativeElement as HTMLElement;
+            const type = async (selector: string, value: string) => {
+                const input = element.querySelector<HTMLInputElement>(selector)!;
+                input.value = value;
+                input.dispatchEvent(new Event('input'));
+                await fixture.whenStable();
+                fixture.detectChanges();
+            };
+            return { button: element.querySelector<HTMLButtonElement>('button[type="submit"]')!, type };
+        }
+
+        it('starts disabled while the fields are empty', async () => {
+            // Arrange
+            const { button } = await renderForm();
+
+            // Act
+            const disabled = button.disabled;
+
+            // Assert
+            expect(disabled).toBeTrue();
+        });
+
+        it('turns enabled once the email and password are filled', async () => {
+            // Arrange
+            const { button, type } = await renderForm();
+
+            // Act
+            await type('#email', 'admin@shop.test');
+            await type('#password', 'Admin123!');
+
+            // Assert
+            expect(button.disabled).toBeFalse();
+        });
+
+        it('stays disabled with only the email filled', async () => {
+            // Arrange
+            const { button, type } = await renderForm();
+
+            // Act
+            await type('#email', 'admin@shop.test');
+
+            // Assert
+            expect(button.disabled).toBeTrue();
+        });
+    });
 });

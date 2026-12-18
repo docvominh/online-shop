@@ -1,10 +1,11 @@
-import { Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { PAGE_SIZES, TableState } from './table-state';
 
 // Search box, page size and pager for a TableState.
 @Component({
     selector: 'app-table-controls',
     standalone: true,
+    changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
         <div class="level is-mobile">
             <div class="level-left">

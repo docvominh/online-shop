@@ -36,7 +36,7 @@
 </ng-template>
 
 <ng-template #userName>
-    <a class="navbar-link is-arrowless" (click)="toggleUserMenu()">
+    <a class="navbar-link is-arrowless" appButtonLink (click)="toggleUserMenu()" [attr.aria-expanded]="userMenuOpen()">
         <span>{{ auth.user()?.name || auth.user()?.email }}</span>
     </a>
 </ng-template>
@@ -48,7 +48,7 @@
             <span>Manager</span>
         </a>
     }
-    <a class="navbar-item" (click)="logout()">
+    <a class="navbar-item" appButtonLink (click)="logout()">
         <i class="fa-solid fa-arrow-right-from-bracket mr-2"></i>
         <span>Log out</span>
     </a>
@@ -75,7 +75,7 @@
 
             <!-- Mobile: menus open on tap. -->
             <div class="navbar-item has-dropdown is-hidden-desktop is-hidden-tablet">
-                <a class="navbar-link" (click)="toggleProductMenu()">Product</a>
+                <a class="navbar-link" appButtonLink (click)="toggleProductMenu()" [attr.aria-expanded]="productMenuOpen()">Product</a>
                 @if (productMenuOpen()) {
                     <div class="navbar-dropdown mobile-dropdown">
                         <ng-container [ngTemplateOutlet]="categoryLinks" />
@@ -85,15 +85,7 @@
             <div class="navbar-end-mobile is-hidden-desktop is-hidden-tablet pr-2">
                 <!-- No room for the search box in this row: the icon opens it below the header. -->
                 <div class="navbar-item p-0">
-                    <a
-                        class="navbar-link is-arrowless"
-                        role="button"
-                        tabindex="0"
-                        (click)="toggleSearch()"
-                        (keydown.enter)="toggleSearch()"
-                        [attr.aria-expanded]="searchOpen()"
-                        aria-label="Search products"
-                    >
+                    <a class="navbar-link is-arrowless" appButtonLink (click)="toggleSearch()" [attr.aria-expanded]="searchOpen()" aria-label="Search products">
                         <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
                     </a>
                 </div>
